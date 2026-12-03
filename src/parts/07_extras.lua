@@ -85,18 +85,16 @@ do
 				Theme = { TextColor3 = "SubText" },
 				Parent = card,
 			})
-			local bar = U.new("Frame", {
-				Name = "Timer",
-				BorderSizePixel = 0,
-				AnchorPoint = Vector2.new(0, 1),
-				Position = UDim2.new(0, 9, 1, -1),
-				Size = UDim2.new(1, -18, 0, 2),
-				ZIndex = 81,
-				Theme = { BackgroundColor3 = "Accent" },
+			local sky = U.new("Frame", {
+				Name = "Sky",
+				BackgroundTransparency = 1,
+				ClipsDescendants = true,
+				Size = UDim2.fromScale(1, 1),
+				ZIndex = 80,
 				Parent = card,
-			}, { U.corner(2) })
+			})
+			U.starfield(sky, 7, math.max(0.5, duration - 0.6))
 			U.tween(card, { Position = UDim2.new() }, 0.35, Enum.EasingStyle.Back)
-			U.tween(bar, { Size = UDim2.new(0, 0, 0, 2) }, duration, Enum.EasingStyle.Linear)
 			task.delay(duration, function()
 				if not card.Parent then
 					return

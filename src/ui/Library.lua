@@ -502,7 +502,7 @@ do
 		props.BackgroundTransparency = 1
 		props.ScaleType = Enum.ScaleType.Fit
 		props.Image = Library.MarkImages and Library.MarkImages[asset] or ""
-		props.ZIndex = holder.ZIndex
+		props.ZIndex = props.ZIndex or holder.ZIndex
 		props.Parent = holder
 		local image = U.new("ImageLabel", props)
 		if image.Image == "" then
@@ -518,6 +518,56 @@ do
 			end)
 		end
 		return image
+	end
+	function U.star(parent, size, props)
+		props = props or {}
+		props.Size = UDim2.fromOffset(size, size)
+		props.AnchorPoint = props.AnchorPoint or Vector2.new(0.5, 0.5)
+		return markImage(parent, "Sparkle", "MarkStar", props)
+	end
+	function U.starfield(parent, count, life)
+		local alive = true
+		local function spawn()
+			local size = math.random(4, 9)
+			local star = U.star(parent, size, {
+				Position = UDim2.fromScale(0.06 + math.random() * 0.9, 0.12 + math.random() * 0.76),
+				ImageTransparency = 1,
+				Rotation = math.random(0, 89),
+			})
+			local glow = 0.45 + math.random() * 0.35
+			local rise = 0.5 + math.random() * 0.6
+			U.tween(star, { ImageTransparency = glow, Rotation = star.Rotation + 45 }, rise, Enum.EasingStyle.Sine, Enum.EasingDirection.Out)
+			task.delay(rise, function()
+				if star.Parent then
+					U.tween(star, { ImageTransparency = 1, Rotation = star.Rotation + 45 }, rise, Enum.EasingStyle.Sine, Enum.EasingDirection.In)
+					task.wait(rise + 0.05)
+					star:Destroy()
+				end
+			end)
+		end
+		task.spawn(function()
+			local stopAt = life and (os.clock() + life) or math.huge
+			for _ = 1, math.max(1, math.floor(count / 2)) do
+				spawn()
+			end
+			while alive and parent.Parent and not Library.Unloaded and os.clock() < stopAt do
+				task.wait(0.18 + math.random() * 0.3)
+				if alive and parent.Parent and Library.LogoMotion ~= false then
+					local shown = 0
+					for _, child in ipairs(parent:GetChildren()) do
+						if child.Name == "Sparkle" then
+							shown += 1
+						end
+					end
+					if shown < count then
+						spawn()
+					end
+				end
+			end
+		end)
+		return function()
+			alive = false
+		end
 	end
 	function U.logo(parent, size, props)
 		props = props or {}
@@ -3141,18 +3191,16 @@ do
 				Theme = { TextColor3 = "SubText" },
 				Parent = card,
 			})
-			local bar = U.new("Frame", {
-				Name = "Timer",
-				BorderSizePixel = 0,
-				AnchorPoint = Vector2.new(0, 1),
-				Position = UDim2.new(0, 9, 1, -1),
-				Size = UDim2.new(1, -18, 0, 2),
-				ZIndex = 81,
-				Theme = { BackgroundColor3 = "Accent" },
+			local sky = U.new("Frame", {
+				Name = "Sky",
+				BackgroundTransparency = 1,
+				ClipsDescendants = true,
+				Size = UDim2.fromScale(1, 1),
+				ZIndex = 80,
 				Parent = card,
-			}, { U.corner(2) })
+			})
+			U.starfield(sky, 7, math.max(0.5, duration - 0.6))
 			U.tween(card, { Position = UDim2.new() }, 0.35, Enum.EasingStyle.Back)
-			U.tween(bar, { Size = UDim2.new(0, 0, 0, 2) }, duration, Enum.EasingStyle.Linear)
 			task.delay(duration, function()
 				if not card.Parent then
 					return
