@@ -257,7 +257,49 @@ end
 function U.shade(parent, top, bottom, rotation)
 	return U.new("UIGradient", {
 		Rotation = rotation or 90,
-		Color = ColorSequence.new(top or Color3.new(1, 1, 1), bottom or Color3.fromRGB(205, 210, 222)),
+		Color = ColorSequence.new(top or Color3.new(1, 1, 1), bottom or Color3.fromRGB(215, 213, 207)),
 		Parent = parent,
 	})
+end
+
+local GLYPHS = "ABCDEFGHJKLMNPQRSTUVWXYZ0123456789#%&/<>"
+local scrambling = setmetatable({}, { __mode = "k" })
+function U.scramble(label, text)
+	text = tostring(text or "")
+	if label.Text == text and not scrambling[label] then
+		return
+	end
+	local token = {}
+	scrambling[label] = token
+	local length = #text
+	if length == 0 or length > 40 then
+		label.Text = text
+		scrambling[label] = nil
+		return
+	end
+	task.spawn(function()
+		local steps = math.min(length + 4, 14)
+		for step = 1, steps do
+			if scrambling[label] ~= token or Library.Unloaded then
+				return
+			end
+			local shown = math.floor(length * step / steps)
+			local out = table.create(length)
+			for index = 1, length do
+				local char = string.sub(text, index, index)
+				if index <= shown or char == " " then
+					out[index] = char
+				else
+					local pick = math.random(1, #GLYPHS)
+					out[index] = string.sub(GLYPHS, pick, pick)
+				end
+			end
+			label.Text = table.concat(out)
+			task.wait(0.022)
+		end
+		if scrambling[label] == token then
+			label.Text = text
+			scrambling[label] = nil
+		end
+	end)
 end

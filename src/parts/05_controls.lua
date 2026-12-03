@@ -13,7 +13,7 @@ function U.section(sub, column, title, iconName)
 		Theme = { BackgroundColor3 = "Section" },
 		Parent = column,
 	}, { U.corner(11), U.stroke("Border"), U.list(0) })
-	U.shade(card, Color3.new(1, 1, 1), Color3.fromRGB(214, 219, 230))
+	U.shade(card, Color3.new(1, 1, 1), Color3.fromRGB(224, 222, 216))
 	local head = U.new("TextButton", {
 		Name = "Head",
 		AutoButtonColor = false,
@@ -150,7 +150,7 @@ function U.field(row, y, height)
 	}, { U.corner(9) })
 	local stroke = U.stroke("Border")
 	stroke.Parent = field
-	U.shade(field, Color3.new(1, 1, 1), Color3.fromRGB(214, 219, 230))
+	U.shade(field, Color3.new(1, 1, 1), Color3.fromRGB(224, 222, 216))
 	return field, stroke
 end
 
@@ -189,9 +189,9 @@ function Box:AddToggle(id, opts)
 		Theme = { BackgroundColor3 = "Accent" },
 		Parent = check,
 	}, { U.corner(5) })
-	U.shade(fill, Color3.new(1, 1, 1), Color3.fromRGB(190, 205, 235))
+	U.shade(fill, Color3.new(1, 1, 1), Color3.fromRGB(214, 212, 206))
 	local tick = U.icon(fill, "check", 13, { Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), ZIndex = 7,
-		Theme = { ImageColor3 = "Text" } })
+		Theme = { ImageColor3 = "OnAccent" } })
 	local tickScale = U.new("UIScale", { Scale = 0, Parent = tick })
 	local label = U.text({
 		Name = "Label",
@@ -433,7 +433,7 @@ function Box:AddSlider(id, opts)
 		Theme = { BackgroundColor3 = "Accent" },
 		Parent = track,
 	}, { U.corner(2) })
-	U.shade(fill, Color3.fromRGB(150, 175, 225), Color3.new(1, 1, 1), 0)
+	U.shade(fill, Color3.fromRGB(189, 187, 181), Color3.new(1, 1, 1), 0)
 	local knob = U.new("Frame", {
 		Name = "Knob",
 		BorderSizePixel = 0,
@@ -444,7 +444,7 @@ function Box:AddSlider(id, opts)
 		Theme = { BackgroundColor3 = "Text" },
 		Parent = track,
 	}, { U.corner(6) })
-	local knobStroke = U.new("UIStroke", { Thickness = 2, Theme = { Color = "Accent" }, Parent = knob })
+	local knobStroke = U.new("UIStroke", { Thickness = 2, Theme = { Color = "Section" }, Parent = knob })
 	local knobScale = U.new("UIScale", { Scale = 1, Parent = knob })
 	local hit = U.new("TextButton", {
 		Name = "Hit",
@@ -580,7 +580,7 @@ function Box:AddDropdown(id, opts)
 		BackgroundTransparency = 0,
 		Visible = false,
 		ZIndex = 6,
-		Theme = { TextColor3 = "Text", BackgroundColor3 = "AccentSoft" },
+		Theme = { TextColor3 = "OnAccent", BackgroundColor3 = "AccentSoft" },
 		Parent = button,
 	})
 	U.corner(9).Parent = badge
@@ -741,7 +741,7 @@ function Box:AddDropdown(id, opts)
 							Parent = item,
 						}, { U.corner(5), U.stroke("BorderLight") })
 						tick = U.icon(mark, "check", 12, { Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), ZIndex = 9,
-							Theme = { ImageColor3 = "Text" } })
+							Theme = { ImageColor3 = "OnAccent" } })
 					else
 						mark = U.new("Frame", {
 							Name = "Bar",
@@ -995,7 +995,7 @@ function Box:AddButton(opts, func)
 	}, { U.corner(9) })
 	local stroke = U.stroke("Border")
 	stroke.Parent = button
-	U.shade(button, Color3.new(1, 1, 1), Color3.fromRGB(206, 212, 226))
+	U.shade(button, Color3.new(1, 1, 1), Color3.fromRGB(218, 216, 210))
 	U.ripple(button)
 	U.press(button, 0.98)
 	U.connect(button.MouseEnter, function()

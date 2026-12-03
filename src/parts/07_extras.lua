@@ -14,11 +14,11 @@ do
 			Name = "Notifications",
 			BackgroundTransparency = 1,
 			AnchorPoint = Vector2.new(1, 1),
-			Position = UDim2.new(1, -18, 1, -18),
-			Size = UDim2.fromOffset(330, 600),
+			Position = UDim2.new(1, -14, 1, -14),
+			Size = UDim2.fromOffset(230, 600),
 			ZIndex = 80,
 			Parent = gui,
-		}, { U.list(8, false, { VerticalAlignment = Enum.VerticalAlignment.Bottom }) })
+		}, { U.list(6, false, { VerticalAlignment = Enum.VerticalAlignment.Bottom }) })
 		return notifyList
 	end
 	function Library:Notify(title, text, duration)
@@ -35,18 +35,18 @@ do
 				local ok, bounds = pcall(function()
 					local params = Instance.new("GetTextBoundsParams")
 					params.Text = text
-					params.Size = 13
+					params.Size = 12
 					params.Font = U.Font.Medium
-					params.Width = 256
+					params.Width = 182
 					return TextService:GetTextBoundsAsync(params)
 				end)
-				textHeight = ok and bounds and math.max(16, math.ceil(bounds.Y)) or 16
+				textHeight = ok and bounds and math.max(14, math.ceil(bounds.Y)) or 14
 			end
-			local height = math.max(60, 34 + textHeight + 14)
+			local height = text == "" and 34 or math.max(40, 24 + textHeight + 10)
 			local slot = U.new("Frame", {
 				Name = "Slot",
 				BackgroundTransparency = 1,
-				Size = UDim2.fromOffset(330, height),
+				Size = UDim2.fromOffset(230, height),
 				LayoutOrder = order,
 				ZIndex = 80,
 				Parent = list,
@@ -55,20 +55,20 @@ do
 				Name = "Card",
 				BorderSizePixel = 0,
 				BackgroundTransparency = 0.04,
-				Position = UDim2.fromOffset(360, 0),
+				Position = UDim2.fromOffset(260, 0),
 				Size = UDim2.fromScale(1, 1),
 				ZIndex = 80,
 				Theme = { BackgroundColor3 = "Background" },
 				Parent = slot,
-			}, { U.corner(12), U.stroke("Line") })
-			U.logo(card, 30, { Position = UDim2.fromOffset(14, 14), ZIndex = 81 })
+			}, { U.corner(9), U.stroke("Line") })
+			U.logo(card, 18, { Position = UDim2.fromOffset(10, 9), ZIndex = 81 })
 			U.text({
 				Name = "Title",
 				Text = title,
 				FontFace = U.Font.Bold,
-				TextSize = 15,
-				Position = UDim2.fromOffset(56, 11),
-				Size = UDim2.new(1, -68, 0, 18),
+				TextSize = 13,
+				Position = UDim2.fromOffset(36, 8),
+				Size = UDim2.new(1, -46, 0, 16),
 				TextTruncate = Enum.TextTruncate.AtEnd,
 				ZIndex = 81,
 				Parent = card,
@@ -76,11 +76,11 @@ do
 			U.text({
 				Name = "Body",
 				Text = text,
-				TextSize = 13,
+				TextSize = 12,
 				TextWrapped = true,
 				TextYAlignment = Enum.TextYAlignment.Top,
-				Position = UDim2.fromOffset(56, 31),
-				Size = UDim2.new(1, -68, 0, textHeight),
+				Position = UDim2.fromOffset(36, 24),
+				Size = UDim2.new(1, -46, 0, textHeight),
 				ZIndex = 81,
 				Theme = { TextColor3 = "SubText" },
 				Parent = card,
@@ -89,8 +89,8 @@ do
 				Name = "Timer",
 				BorderSizePixel = 0,
 				AnchorPoint = Vector2.new(0, 1),
-				Position = UDim2.new(0, 12, 1, -1),
-				Size = UDim2.new(1, -24, 0, 2),
+				Position = UDim2.new(0, 9, 1, -1),
+				Size = UDim2.new(1, -18, 0, 2),
 				ZIndex = 81,
 				Theme = { BackgroundColor3 = "Accent" },
 				Parent = card,
@@ -101,7 +101,7 @@ do
 				if not card.Parent then
 					return
 				end
-				U.tween(card, { Position = UDim2.fromOffset(360, 0) }, 0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+				U.tween(card, { Position = UDim2.fromOffset(260, 0) }, 0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
 				task.wait(0.3)
 				slot:Destroy()
 			end)

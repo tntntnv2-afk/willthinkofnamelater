@@ -133,7 +133,7 @@ function Library:CreateWindow(info)
 		Theme = { BackgroundColor3 = "Background" },
 		Parent = shell,
 	}, { U.corner(14), U.stroke("Border") })
-	U.shade(main, Color3.new(1, 1, 1), Color3.fromRGB(196, 202, 216))
+	U.shade(main, Color3.new(1, 1, 1), Color3.fromRGB(208, 206, 200))
 	U.main = main
 	U.new("TextButton", {
 		Name = "Sink",
@@ -209,7 +209,7 @@ function Library:CreateWindow(info)
 		Theme = { BackgroundColor3 = "Element" },
 		Parent = header,
 	}, { U.corner(10), U.stroke("Border") })
-	U.shade(badge, Color3.new(1, 1, 1), Color3.fromRGB(170, 178, 198))
+	U.shade(badge, Color3.new(1, 1, 1), Color3.fromRGB(186, 184, 178))
 	U.logo(badge, 22, { Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), ZIndex = 5 })
 	local nameLabel = U.text({
 		Name = "Title",
@@ -294,7 +294,7 @@ function Library:CreateWindow(info)
 		Theme = { BackgroundColor3 = "Selected" },
 		Parent = tabList,
 	}, { U.corner(9), U.stroke("Border") })
-	U.shade(tabGlow, Color3.new(1, 1, 1), Color3.fromRGB(200, 206, 220), 0)
+	U.shade(tabGlow, Color3.new(1, 1, 1), Color3.fromRGB(212, 210, 204), 0)
 	U.new("Frame", {
 		Name = "Bar",
 		BorderSizePixel = 0,
@@ -421,8 +421,7 @@ function Library:CreateWindow(info)
 		Theme = { BackgroundColor3 = "AccentSoft" },
 		Parent = track,
 	}, { U.corner(7) })
-	U.shade(indicator, Color3.new(1, 1, 1), Color3.fromRGB(170, 182, 208))
-	U.new("UIStroke", { ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Thickness = 1, Transparency = 0.4, Theme = { Color = "Accent" }, Parent = indicator })
+	U.shade(indicator, Color3.new(1, 1, 1), Color3.fromRGB(191, 189, 183))
 
 	local crumbs = U.new("Frame", {
 		Name = "Crumbs",
@@ -555,7 +554,7 @@ function Library:CreateWindow(info)
 			local pill = other.Pill
 			if pill then
 				local on = other == sub
-				U.paint(pill.label, { TextColor3 = on and "Text" or "SubText" })
+				U.paint(pill.label, { TextColor3 = on and "OnAccent" or "SubText" })
 				pill.label.FontFace = on and U.Font.Semi or U.Font.Medium
 			end
 		end
@@ -580,8 +579,8 @@ function Library:CreateWindow(info)
 			other.Page.Visible = other == sub
 		end
 		placeIndicator(tab, instant or previous == nil)
-		crumbTab.Text = tab.Name
-		crumbSub.Text = sub.Name
+		U.scramble(crumbTab, tab.Name)
+		U.scramble(crumbSub, sub.Name)
 		crumbArrow.Visible = true
 		if previous ~= sub and not instant then
 			reveal(sub.Page)
@@ -857,17 +856,18 @@ function Library:CreateWindow(info)
 			Theme = { BackgroundColor3 = "Background" },
 			Parent = main,
 		}, { U.corner(14) })
-		local mark = U.logo(curtain, 64, { Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), ZIndex = 31 })
+		local mark, markApi = U.logo(curtain, 64, { Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), ZIndex = 31, Animate = false })
+		markApi:Enter()
 		local markScale = U.new("UIScale", { Scale = 0.6, Parent = mark })
 		scale.Scale = Library.Scale * 0.92
 		U.play(scale, { Scale = Library.Scale }, TweenInfo.new(0.5, Enum.EasingStyle.Quint, Enum.EasingDirection.Out))
 		U.play(markScale, { Scale = 1 }, TweenInfo.new(0.45, Enum.EasingStyle.Back, Enum.EasingDirection.Out))
-		task.delay(0.6, function()
+		task.delay(1.05, function()
 			if not curtain.Parent then
 				return
 			end
 			U.play(markScale, { Scale = 1.25 }, U.Ease.Smooth)
-			U.play(mark, { ImageTransparency = 1 }, U.Ease.Smooth)
+			markApi:Fade(1, U.Ease.Smooth)
 			U.play(curtain, { BackgroundTransparency = 1 }, TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out))
 			task.wait(0.42)
 			curtain:Destroy()

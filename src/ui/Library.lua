@@ -35,22 +35,23 @@ local Library = {
 	MenuKey = Enum.KeyCode.RightControl,
 	Scale = 0.85,
 	Theme = {
-		Background = Color3.fromHex("0a0d14"),
-		Sidebar = Color3.fromHex("07090f"),
-		Section = Color3.fromHex("0f131c"),
-		Element = Color3.fromHex("141925"),
-		ElementAlt = Color3.fromHex("10141e"),
-		ElementHover = Color3.fromHex("1a2132"),
-		Selected = Color3.fromHex("121826"),
-		Line = Color3.fromHex("181e2c"),
-		Border = Color3.fromHex("212a3d"),
-		BorderLight = Color3.fromHex("2f3b56"),
-		Text = Color3.fromHex("edf1fa"),
-		SubText = Color3.fromHex("a4aec6"),
-		DimText = Color3.fromHex("6a7591"),
-		Accent = Color3.fromHex("3d8bff"),
-		AccentDark = Color3.fromHex("152c56"),
-		AccentSoft = Color3.fromHex("1f447f"),
+		Background = Color3.fromHex("0a0a0a"),
+		Sidebar = Color3.fromHex("060606"),
+		Section = Color3.fromHex("101010"),
+		Element = Color3.fromHex("171716"),
+		ElementAlt = Color3.fromHex("121212"),
+		ElementHover = Color3.fromHex("20201f"),
+		Selected = Color3.fromHex("181817"),
+		Line = Color3.fromHex("1c1c1b"),
+		Border = Color3.fromHex("272726"),
+		BorderLight = Color3.fromHex("3b3a37"),
+		Text = Color3.fromHex("edeae2"),
+		SubText = Color3.fromHex("a8a59e"),
+		DimText = Color3.fromHex("6b6963"),
+		Accent = Color3.fromHex("edeae2"),
+		AccentDark = Color3.fromHex("2a2927"),
+		AccentSoft = Color3.fromHex("edeae2"),
+		OnAccent = Color3.fromHex("0a0a0a"),
 		Good = Color3.fromHex("3ddc84"),
 		Warn = Color3.fromHex("ffbe5c"),
 		Bad = Color3.fromHex("ff6868"),
@@ -363,8 +364,9 @@ function Library:SetAccent(color)
 	local h, s, v = color:ToHSV()
 	Library:SetTheme({
 		Accent = color,
-		AccentDark = Color3.fromHSV(h, math.min(1, s * 1.0), v * 0.34),
-		AccentSoft = Color3.fromHSV(h, math.min(1, s * 0.98), v * 0.5),
+		AccentDark = Color3.fromHSV(h, s, v * 0.3),
+		AccentSoft = color,
+		OnAccent = (color.R * 0.299 + color.G * 0.587 + color.B * 0.114) > 0.55 and Color3.fromHex("0a0a0a") or Color3.fromHex("ffffff"),
 	})
 end
 
@@ -432,7 +434,9 @@ do
 		return cache[name] or nil
 	end
 	Library:DefineAsset("Icons", { Path = "assets/icons.png", Version = 1 })
-	Library:DefineAsset("Logo", { Path = "assets/logo.png", Version = 1 })
+	Library:DefineAsset("Logo", { Path = "assets/logo.png", Version = 2 })
+	Library:DefineAsset("MarkV", { Path = "assets/mark_v.png", Version = 1 })
+	Library:DefineAsset("MarkStar", { Path = "assets/mark_star.png", Version = 1 })
 
 	local ICON_NAMES = { "sprout", "sword", "swords", "crosshair", "map-pin", "layout-grid", "settings", "star", "search", "x", "minus", "chevron-down", "chevron-right", "chevron-up", "chevron-left", "check", "eye", "eye-off", "user", "users", "zap", "shield", "target", "flame", "skull", "coins", "clock", "trophy", "package", "gem", "heart", "bell", "info", "triangle-alert", "lock", "lock-open", "refresh-cw", "play", "pause", "square", "plus", "copy", "trash-2", "folder", "save", "download", "upload", "palette", "monitor", "keyboard", "mouse-pointer-2", "wand-sparkles", "bot", "ghost", "footprints", "wind", "axe", "hammer", "compass", "globe", "server", "wifi", "activity", "chart-column", "list", "sliders-horizontal", "toggle-right", "sparkles", "moon", "sun", "droplet", "fish", "tree-pine", "mountain", "cloud", "store", "shopping-cart", "gift", "crown", "medal", "book-open", "scroll-text", "message-square", "link", "external-link", "log-out", "power", "rotate-ccw", "maximize-2", "minimize-2", "grip-vertical", "menu", "filter", "house", "circle-help", "circle-check", "circle-x", "flag", "bomb", "rocket", "pickaxe", "backpack", "dices", "sparkle", "shirt", "car", "plane", "anchor", "bug", "code", "terminal", "command", "fingerprint", "radar", "scan", "locate", "navigation", "route", "timer", "hourglass", "calendar", "award", "badge-check", "box", "boxes", "shuffle", "repeat", "infinity", "skip-forward", "fast-forward", "mic", "volume-2", "volume-x", "image", "camera", "video", "music", "gamepad-2", "joystick", "layout-dashboard", "wrench", "circle", "pin", "pin-off", "folder-open", "settings-2", "chevrons-up-down", "moon-star", "mouse-pointer-click", "type", "hash", "text-cursor-input", "circle-dot", "grip-horizontal", "panel-left", "bolt", "layers", "badge-info", "circle-alert", "undo-2", "pencil", "check-check", "globe-lock", "gauge", "signal" }
 	local ICON_INDEX = {}
@@ -492,13 +496,34 @@ do
 	function Library:Icon(parent, name, size, props)
 		return U.icon(parent, name, size, props)
 	end
+	local STAR_Y, STAR_SIZE = 58 / 256, 96 / 256
+	local function markImage(holder, name, asset, props)
+		props.Name = name
+		props.BackgroundTransparency = 1
+		props.ScaleType = Enum.ScaleType.Fit
+		props.Image = Library.MarkImages and Library.MarkImages[asset] or ""
+		props.ZIndex = holder.ZIndex
+		props.Parent = holder
+		local image = U.new("ImageLabel", props)
+		if image.Image == "" then
+			task.spawn(function()
+				local id = Library:GetAsset(asset)
+				if id then
+					Library.MarkImages = Library.MarkImages or {}
+					Library.MarkImages[asset] = id
+					if image.Parent then
+						image.Image = id
+					end
+				end
+			end)
+		end
+		return image
+	end
 	function U.logo(parent, size, props)
 		props = props or {}
-		local image = U.new("ImageLabel", {
+		local holder = U.new("Frame", {
 			Name = "Logo",
 			BackgroundTransparency = 1,
-			Image = Library.LogoImage or "",
-			ScaleType = Enum.ScaleType.Fit,
 			Size = UDim2.fromOffset(size, size),
 			Position = props.Position or UDim2.new(),
 			AnchorPoint = props.AnchorPoint or Vector2.new(0, 0),
@@ -506,18 +531,60 @@ do
 			ZIndex = props.ZIndex or 1,
 			Parent = parent,
 		})
-		if not Library.LogoImage then
-			task.spawn(function()
-				local id = Library:GetAsset("Logo")
-				if id then
-					Library.LogoImage = Library.LogoImage or id
-				end
-				if image.Parent and Library.LogoImage then
-					image.Image = Library.LogoImage
+		local body = markImage(holder, "V", "MarkV", { Size = UDim2.fromScale(1, 1) })
+		local star = markImage(holder, "Star", "MarkStar", {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, STAR_Y),
+			Size = UDim2.fromScale(STAR_SIZE, STAR_SIZE),
+		})
+		local starScale = U.new("UIScale", { Scale = 1, Parent = star })
+		local api = { Holder = holder, V = body, Star = star }
+		function api:Fade(transparency, info)
+			U.play(body, { ImageTransparency = transparency }, info)
+			U.play(star, { ImageTransparency = transparency }, info)
+		end
+		function api:Twinkle()
+			if not star.Parent then
+				return
+			end
+			star.Rotation = 0
+			U.tween(star, { Rotation = 90 }, 0.9, Enum.EasingStyle.Quart, Enum.EasingDirection.InOut)
+			U.tween(starScale, { Scale = 1.45 }, 0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+			task.delay(0.3, function()
+				if star.Parent then
+					U.tween(starScale, { Scale = 1 }, 0.6, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 				end
 			end)
 		end
-		return image
+		function api:Enter()
+			body.ImageTransparency = 1
+			body.Position = UDim2.fromScale(0, 0.12)
+			star.ImageTransparency = 1
+			star.Position = UDim2.fromScale(0.5, STAR_Y - 0.6)
+			star.Rotation = -180
+			starScale.Scale = 0.4
+			U.tween(body, { ImageTransparency = 0, Position = UDim2.new() }, 0.45, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+			task.delay(0.18, function()
+				if not star.Parent then
+					return
+				end
+				U.tween(star, { ImageTransparency = 0, Position = UDim2.fromScale(0.5, STAR_Y), Rotation = 0 }, 0.55,
+					Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+				U.tween(starScale, { Scale = 1 }, 0.55, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+			end)
+		end
+		if props.Animate ~= false then
+			task.spawn(function()
+				task.wait(props.Delay or (1.2 + math.random() * 1.5))
+				while holder.Parent and not Library.Unloaded do
+					if Library.LogoMotion ~= false and star.ImageTransparency < 0.5 then
+						api:Twinkle()
+					end
+					task.wait(3.6 + math.random() * 1.8)
+				end
+			end)
+		end
+		return holder, api
 	end
 end
 
@@ -780,9 +847,51 @@ end
 function U.shade(parent, top, bottom, rotation)
 	return U.new("UIGradient", {
 		Rotation = rotation or 90,
-		Color = ColorSequence.new(top or Color3.new(1, 1, 1), bottom or Color3.fromRGB(205, 210, 222)),
+		Color = ColorSequence.new(top or Color3.new(1, 1, 1), bottom or Color3.fromRGB(215, 213, 207)),
 		Parent = parent,
 	})
+end
+
+local GLYPHS = "ABCDEFGHJKLMNPQRSTUVWXYZ0123456789#%&/<>"
+local scrambling = setmetatable({}, { __mode = "k" })
+function U.scramble(label, text)
+	text = tostring(text or "")
+	if label.Text == text and not scrambling[label] then
+		return
+	end
+	local token = {}
+	scrambling[label] = token
+	local length = #text
+	if length == 0 or length > 40 then
+		label.Text = text
+		scrambling[label] = nil
+		return
+	end
+	task.spawn(function()
+		local steps = math.min(length + 4, 14)
+		for step = 1, steps do
+			if scrambling[label] ~= token or Library.Unloaded then
+				return
+			end
+			local shown = math.floor(length * step / steps)
+			local out = table.create(length)
+			for index = 1, length do
+				local char = string.sub(text, index, index)
+				if index <= shown or char == " " then
+					out[index] = char
+				else
+					local pick = math.random(1, #GLYPHS)
+					out[index] = string.sub(GLYPHS, pick, pick)
+				end
+			end
+			label.Text = table.concat(out)
+			task.wait(0.022)
+		end
+		if scrambling[label] == token then
+			label.Text = text
+			scrambling[label] = nil
+		end
+	end)
 end
 
 local SIDEBAR = 204
@@ -920,7 +1029,7 @@ function Library:CreateWindow(info)
 		Theme = { BackgroundColor3 = "Background" },
 		Parent = shell,
 	}, { U.corner(14), U.stroke("Border") })
-	U.shade(main, Color3.new(1, 1, 1), Color3.fromRGB(196, 202, 216))
+	U.shade(main, Color3.new(1, 1, 1), Color3.fromRGB(208, 206, 200))
 	U.main = main
 	U.new("TextButton", {
 		Name = "Sink",
@@ -996,7 +1105,7 @@ function Library:CreateWindow(info)
 		Theme = { BackgroundColor3 = "Element" },
 		Parent = header,
 	}, { U.corner(10), U.stroke("Border") })
-	U.shade(badge, Color3.new(1, 1, 1), Color3.fromRGB(170, 178, 198))
+	U.shade(badge, Color3.new(1, 1, 1), Color3.fromRGB(186, 184, 178))
 	U.logo(badge, 22, { Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), ZIndex = 5 })
 	local nameLabel = U.text({
 		Name = "Title",
@@ -1081,7 +1190,7 @@ function Library:CreateWindow(info)
 		Theme = { BackgroundColor3 = "Selected" },
 		Parent = tabList,
 	}, { U.corner(9), U.stroke("Border") })
-	U.shade(tabGlow, Color3.new(1, 1, 1), Color3.fromRGB(200, 206, 220), 0)
+	U.shade(tabGlow, Color3.new(1, 1, 1), Color3.fromRGB(212, 210, 204), 0)
 	U.new("Frame", {
 		Name = "Bar",
 		BorderSizePixel = 0,
@@ -1208,8 +1317,7 @@ function Library:CreateWindow(info)
 		Theme = { BackgroundColor3 = "AccentSoft" },
 		Parent = track,
 	}, { U.corner(7) })
-	U.shade(indicator, Color3.new(1, 1, 1), Color3.fromRGB(170, 182, 208))
-	U.new("UIStroke", { ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Thickness = 1, Transparency = 0.4, Theme = { Color = "Accent" }, Parent = indicator })
+	U.shade(indicator, Color3.new(1, 1, 1), Color3.fromRGB(191, 189, 183))
 
 	local crumbs = U.new("Frame", {
 		Name = "Crumbs",
@@ -1342,7 +1450,7 @@ function Library:CreateWindow(info)
 			local pill = other.Pill
 			if pill then
 				local on = other == sub
-				U.paint(pill.label, { TextColor3 = on and "Text" or "SubText" })
+				U.paint(pill.label, { TextColor3 = on and "OnAccent" or "SubText" })
 				pill.label.FontFace = on and U.Font.Semi or U.Font.Medium
 			end
 		end
@@ -1367,8 +1475,8 @@ function Library:CreateWindow(info)
 			other.Page.Visible = other == sub
 		end
 		placeIndicator(tab, instant or previous == nil)
-		crumbTab.Text = tab.Name
-		crumbSub.Text = sub.Name
+		U.scramble(crumbTab, tab.Name)
+		U.scramble(crumbSub, sub.Name)
 		crumbArrow.Visible = true
 		if previous ~= sub and not instant then
 			reveal(sub.Page)
@@ -1644,17 +1752,18 @@ function Library:CreateWindow(info)
 			Theme = { BackgroundColor3 = "Background" },
 			Parent = main,
 		}, { U.corner(14) })
-		local mark = U.logo(curtain, 64, { Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), ZIndex = 31 })
+		local mark, markApi = U.logo(curtain, 64, { Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), ZIndex = 31, Animate = false })
+		markApi:Enter()
 		local markScale = U.new("UIScale", { Scale = 0.6, Parent = mark })
 		scale.Scale = Library.Scale * 0.92
 		U.play(scale, { Scale = Library.Scale }, TweenInfo.new(0.5, Enum.EasingStyle.Quint, Enum.EasingDirection.Out))
 		U.play(markScale, { Scale = 1 }, TweenInfo.new(0.45, Enum.EasingStyle.Back, Enum.EasingDirection.Out))
-		task.delay(0.6, function()
+		task.delay(1.05, function()
 			if not curtain.Parent then
 				return
 			end
 			U.play(markScale, { Scale = 1.25 }, U.Ease.Smooth)
-			U.play(mark, { ImageTransparency = 1 }, U.Ease.Smooth)
+			markApi:Fade(1, U.Ease.Smooth)
 			U.play(curtain, { BackgroundTransparency = 1 }, TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out))
 			task.wait(0.42)
 			curtain:Destroy()
@@ -1704,7 +1813,7 @@ function U.section(sub, column, title, iconName)
 		Theme = { BackgroundColor3 = "Section" },
 		Parent = column,
 	}, { U.corner(11), U.stroke("Border"), U.list(0) })
-	U.shade(card, Color3.new(1, 1, 1), Color3.fromRGB(214, 219, 230))
+	U.shade(card, Color3.new(1, 1, 1), Color3.fromRGB(224, 222, 216))
 	local head = U.new("TextButton", {
 		Name = "Head",
 		AutoButtonColor = false,
@@ -1841,7 +1950,7 @@ function U.field(row, y, height)
 	}, { U.corner(9) })
 	local stroke = U.stroke("Border")
 	stroke.Parent = field
-	U.shade(field, Color3.new(1, 1, 1), Color3.fromRGB(214, 219, 230))
+	U.shade(field, Color3.new(1, 1, 1), Color3.fromRGB(224, 222, 216))
 	return field, stroke
 end
 
@@ -1880,9 +1989,9 @@ function Box:AddToggle(id, opts)
 		Theme = { BackgroundColor3 = "Accent" },
 		Parent = check,
 	}, { U.corner(5) })
-	U.shade(fill, Color3.new(1, 1, 1), Color3.fromRGB(190, 205, 235))
+	U.shade(fill, Color3.new(1, 1, 1), Color3.fromRGB(214, 212, 206))
 	local tick = U.icon(fill, "check", 13, { Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), ZIndex = 7,
-		Theme = { ImageColor3 = "Text" } })
+		Theme = { ImageColor3 = "OnAccent" } })
 	local tickScale = U.new("UIScale", { Scale = 0, Parent = tick })
 	local label = U.text({
 		Name = "Label",
@@ -2124,7 +2233,7 @@ function Box:AddSlider(id, opts)
 		Theme = { BackgroundColor3 = "Accent" },
 		Parent = track,
 	}, { U.corner(2) })
-	U.shade(fill, Color3.fromRGB(150, 175, 225), Color3.new(1, 1, 1), 0)
+	U.shade(fill, Color3.fromRGB(189, 187, 181), Color3.new(1, 1, 1), 0)
 	local knob = U.new("Frame", {
 		Name = "Knob",
 		BorderSizePixel = 0,
@@ -2135,7 +2244,7 @@ function Box:AddSlider(id, opts)
 		Theme = { BackgroundColor3 = "Text" },
 		Parent = track,
 	}, { U.corner(6) })
-	local knobStroke = U.new("UIStroke", { Thickness = 2, Theme = { Color = "Accent" }, Parent = knob })
+	local knobStroke = U.new("UIStroke", { Thickness = 2, Theme = { Color = "Section" }, Parent = knob })
 	local knobScale = U.new("UIScale", { Scale = 1, Parent = knob })
 	local hit = U.new("TextButton", {
 		Name = "Hit",
@@ -2271,7 +2380,7 @@ function Box:AddDropdown(id, opts)
 		BackgroundTransparency = 0,
 		Visible = false,
 		ZIndex = 6,
-		Theme = { TextColor3 = "Text", BackgroundColor3 = "AccentSoft" },
+		Theme = { TextColor3 = "OnAccent", BackgroundColor3 = "AccentSoft" },
 		Parent = button,
 	})
 	U.corner(9).Parent = badge
@@ -2432,7 +2541,7 @@ function Box:AddDropdown(id, opts)
 							Parent = item,
 						}, { U.corner(5), U.stroke("BorderLight") })
 						tick = U.icon(mark, "check", 12, { Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), ZIndex = 9,
-							Theme = { ImageColor3 = "Text" } })
+							Theme = { ImageColor3 = "OnAccent" } })
 					else
 						mark = U.new("Frame", {
 							Name = "Bar",
@@ -2686,7 +2795,7 @@ function Box:AddButton(opts, func)
 	}, { U.corner(9) })
 	local stroke = U.stroke("Border")
 	stroke.Parent = button
-	U.shade(button, Color3.new(1, 1, 1), Color3.fromRGB(206, 212, 226))
+	U.shade(button, Color3.new(1, 1, 1), Color3.fromRGB(218, 216, 210))
 	U.ripple(button)
 	U.press(button, 0.98)
 	U.connect(button.MouseEnter, function()
@@ -2961,11 +3070,11 @@ do
 			Name = "Notifications",
 			BackgroundTransparency = 1,
 			AnchorPoint = Vector2.new(1, 1),
-			Position = UDim2.new(1, -18, 1, -18),
-			Size = UDim2.fromOffset(330, 600),
+			Position = UDim2.new(1, -14, 1, -14),
+			Size = UDim2.fromOffset(230, 600),
 			ZIndex = 80,
 			Parent = gui,
-		}, { U.list(8, false, { VerticalAlignment = Enum.VerticalAlignment.Bottom }) })
+		}, { U.list(6, false, { VerticalAlignment = Enum.VerticalAlignment.Bottom }) })
 		return notifyList
 	end
 	function Library:Notify(title, text, duration)
@@ -2982,18 +3091,18 @@ do
 				local ok, bounds = pcall(function()
 					local params = Instance.new("GetTextBoundsParams")
 					params.Text = text
-					params.Size = 13
+					params.Size = 12
 					params.Font = U.Font.Medium
-					params.Width = 256
+					params.Width = 182
 					return TextService:GetTextBoundsAsync(params)
 				end)
-				textHeight = ok and bounds and math.max(16, math.ceil(bounds.Y)) or 16
+				textHeight = ok and bounds and math.max(14, math.ceil(bounds.Y)) or 14
 			end
-			local height = math.max(60, 34 + textHeight + 14)
+			local height = text == "" and 34 or math.max(40, 24 + textHeight + 10)
 			local slot = U.new("Frame", {
 				Name = "Slot",
 				BackgroundTransparency = 1,
-				Size = UDim2.fromOffset(330, height),
+				Size = UDim2.fromOffset(230, height),
 				LayoutOrder = order,
 				ZIndex = 80,
 				Parent = list,
@@ -3002,20 +3111,20 @@ do
 				Name = "Card",
 				BorderSizePixel = 0,
 				BackgroundTransparency = 0.04,
-				Position = UDim2.fromOffset(360, 0),
+				Position = UDim2.fromOffset(260, 0),
 				Size = UDim2.fromScale(1, 1),
 				ZIndex = 80,
 				Theme = { BackgroundColor3 = "Background" },
 				Parent = slot,
-			}, { U.corner(12), U.stroke("Line") })
-			U.logo(card, 30, { Position = UDim2.fromOffset(14, 14), ZIndex = 81 })
+			}, { U.corner(9), U.stroke("Line") })
+			U.logo(card, 18, { Position = UDim2.fromOffset(10, 9), ZIndex = 81 })
 			U.text({
 				Name = "Title",
 				Text = title,
 				FontFace = U.Font.Bold,
-				TextSize = 15,
-				Position = UDim2.fromOffset(56, 11),
-				Size = UDim2.new(1, -68, 0, 18),
+				TextSize = 13,
+				Position = UDim2.fromOffset(36, 8),
+				Size = UDim2.new(1, -46, 0, 16),
 				TextTruncate = Enum.TextTruncate.AtEnd,
 				ZIndex = 81,
 				Parent = card,
@@ -3023,11 +3132,11 @@ do
 			U.text({
 				Name = "Body",
 				Text = text,
-				TextSize = 13,
+				TextSize = 12,
 				TextWrapped = true,
 				TextYAlignment = Enum.TextYAlignment.Top,
-				Position = UDim2.fromOffset(56, 31),
-				Size = UDim2.new(1, -68, 0, textHeight),
+				Position = UDim2.fromOffset(36, 24),
+				Size = UDim2.new(1, -46, 0, textHeight),
 				ZIndex = 81,
 				Theme = { TextColor3 = "SubText" },
 				Parent = card,
@@ -3036,8 +3145,8 @@ do
 				Name = "Timer",
 				BorderSizePixel = 0,
 				AnchorPoint = Vector2.new(0, 1),
-				Position = UDim2.new(0, 12, 1, -1),
-				Size = UDim2.new(1, -24, 0, 2),
+				Position = UDim2.new(0, 9, 1, -1),
+				Size = UDim2.new(1, -18, 0, 2),
 				ZIndex = 81,
 				Theme = { BackgroundColor3 = "Accent" },
 				Parent = card,
@@ -3048,7 +3157,7 @@ do
 				if not card.Parent then
 					return
 				end
-				U.tween(card, { Position = UDim2.fromOffset(360, 0) }, 0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+				U.tween(card, { Position = UDim2.fromOffset(260, 0) }, 0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
 				task.wait(0.3)
 				slot:Destroy()
 			end)

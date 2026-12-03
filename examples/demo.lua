@@ -82,7 +82,7 @@ local World = Visuals:AddSubTab("World")
 local EspBox = Esp:AddLeftGroupbox("Players")
 EspBox:AddToggle("EspOn", { Text = "Highlight players", Default = false })
 	:AddKeybind("EspKey", { Default = "None", Mode = "Toggle", Text = "Player ESP" })
-	:AddColorPicker("EspColor", { Default = Color3.fromRGB(61, 139, 255), Text = "Fill colour" })
+	:AddColorPicker("EspColor", { Default = Color3.fromRGB(237, 234, 226), Text = "Fill colour" })
 EspBox:AddSlider("EspFill", { Text = "Fill", Min = 0, Max = 1, Default = 0.6, Rounding = 2 })
 EspBox:AddDropdown("EspDepth", { Text = "Show", Values = { "Through walls", "Only when visible" }, Default = "Through walls" })
 local EspInfo = Esp:AddRightGroupbox("Filter")
@@ -133,15 +133,16 @@ Other:AddLabel("Labels take <b>rich text</b> and wrap onto more lines when they 
 
 local Notes = Wide:AddLeftGroupbox("One column")
 Notes:AddLabel("A sub tab made with AddSubTab(name, true) uses one wide column. Good for long text, lists and previews.")
-Notes:AddDropdown("DemoAccent", { Text = "Accent", Values = { "Blue", "Violet", "Mint", "Amber", "Rose" }, Default = "Blue", Callback = function(value)
+Notes:AddDropdown("DemoAccent", { Text = "Accent", Values = { "Bone", "Blue", "Violet", "Mint", "Amber", "Rose" }, Default = "Bone", Callback = function(value)
 	local colors = {
+		Bone = Color3.fromRGB(237, 234, 226),
 		Blue = Color3.fromRGB(61, 139, 255),
 		Violet = Color3.fromRGB(139, 108, 255),
 		Mint = Color3.fromRGB(64, 201, 162),
 		Amber = Color3.fromRGB(240, 170, 60),
 		Rose = Color3.fromRGB(240, 96, 130),
 	}
-	Library:SetAccent(colors[value] or colors.Blue)
+	Library:SetAccent(colors[value] or colors.Bone)
 end })
 Notes:AddButton({ Text = "Unload the demo", Func = function()
 	Library:Unload()

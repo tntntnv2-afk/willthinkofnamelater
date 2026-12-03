@@ -58,7 +58,9 @@ do
 		return cache[name] or nil
 	end
 	Library:DefineAsset("Icons", { Path = "assets/icons.png", Version = 1 })
-	Library:DefineAsset("Logo", { Path = "assets/logo.png", Version = 1 })
+	Library:DefineAsset("Logo", { Path = "assets/logo.png", Version = 2 })
+	Library:DefineAsset("MarkV", { Path = "assets/mark_v.png", Version = 1 })
+	Library:DefineAsset("MarkStar", { Path = "assets/mark_star.png", Version = 1 })
 
 	local ICON_NAMES = { "sprout", "sword", "swords", "crosshair", "map-pin", "layout-grid", "settings", "star", "search", "x", "minus", "chevron-down", "chevron-right", "chevron-up", "chevron-left", "check", "eye", "eye-off", "user", "users", "zap", "shield", "target", "flame", "skull", "coins", "clock", "trophy", "package", "gem", "heart", "bell", "info", "triangle-alert", "lock", "lock-open", "refresh-cw", "play", "pause", "square", "plus", "copy", "trash-2", "folder", "save", "download", "upload", "palette", "monitor", "keyboard", "mouse-pointer-2", "wand-sparkles", "bot", "ghost", "footprints", "wind", "axe", "hammer", "compass", "globe", "server", "wifi", "activity", "chart-column", "list", "sliders-horizontal", "toggle-right", "sparkles", "moon", "sun", "droplet", "fish", "tree-pine", "mountain", "cloud", "store", "shopping-cart", "gift", "crown", "medal", "book-open", "scroll-text", "message-square", "link", "external-link", "log-out", "power", "rotate-ccw", "maximize-2", "minimize-2", "grip-vertical", "menu", "filter", "house", "circle-help", "circle-check", "circle-x", "flag", "bomb", "rocket", "pickaxe", "backpack", "dices", "sparkle", "shirt", "car", "plane", "anchor", "bug", "code", "terminal", "command", "fingerprint", "radar", "scan", "locate", "navigation", "route", "timer", "hourglass", "calendar", "award", "badge-check", "box", "boxes", "shuffle", "repeat", "infinity", "skip-forward", "fast-forward", "mic", "volume-2", "volume-x", "image", "camera", "video", "music", "gamepad-2", "joystick", "layout-dashboard", "wrench", "circle", "pin", "pin-off", "folder-open", "settings-2", "chevrons-up-down", "moon-star", "mouse-pointer-click", "type", "hash", "text-cursor-input", "circle-dot", "grip-horizontal", "panel-left", "bolt", "layers", "badge-info", "circle-alert", "undo-2", "pencil", "check-check", "globe-lock", "gauge", "signal" }
 	local ICON_INDEX = {}
@@ -118,13 +120,34 @@ do
 	function Library:Icon(parent, name, size, props)
 		return U.icon(parent, name, size, props)
 	end
+	local STAR_Y, STAR_SIZE = 58 / 256, 96 / 256
+	local function markImage(holder, name, asset, props)
+		props.Name = name
+		props.BackgroundTransparency = 1
+		props.ScaleType = Enum.ScaleType.Fit
+		props.Image = Library.MarkImages and Library.MarkImages[asset] or ""
+		props.ZIndex = holder.ZIndex
+		props.Parent = holder
+		local image = U.new("ImageLabel", props)
+		if image.Image == "" then
+			task.spawn(function()
+				local id = Library:GetAsset(asset)
+				if id then
+					Library.MarkImages = Library.MarkImages or {}
+					Library.MarkImages[asset] = id
+					if image.Parent then
+						image.Image = id
+					end
+				end
+			end)
+		end
+		return image
+	end
 	function U.logo(parent, size, props)
 		props = props or {}
-		local image = U.new("ImageLabel", {
+		local holder = U.new("Frame", {
 			Name = "Logo",
 			BackgroundTransparency = 1,
-			Image = Library.LogoImage or "",
-			ScaleType = Enum.ScaleType.Fit,
 			Size = UDim2.fromOffset(size, size),
 			Position = props.Position or UDim2.new(),
 			AnchorPoint = props.AnchorPoint or Vector2.new(0, 0),
@@ -132,17 +155,59 @@ do
 			ZIndex = props.ZIndex or 1,
 			Parent = parent,
 		})
-		if not Library.LogoImage then
-			task.spawn(function()
-				local id = Library:GetAsset("Logo")
-				if id then
-					Library.LogoImage = Library.LogoImage or id
-				end
-				if image.Parent and Library.LogoImage then
-					image.Image = Library.LogoImage
+		local body = markImage(holder, "V", "MarkV", { Size = UDim2.fromScale(1, 1) })
+		local star = markImage(holder, "Star", "MarkStar", {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, STAR_Y),
+			Size = UDim2.fromScale(STAR_SIZE, STAR_SIZE),
+		})
+		local starScale = U.new("UIScale", { Scale = 1, Parent = star })
+		local api = { Holder = holder, V = body, Star = star }
+		function api:Fade(transparency, info)
+			U.play(body, { ImageTransparency = transparency }, info)
+			U.play(star, { ImageTransparency = transparency }, info)
+		end
+		function api:Twinkle()
+			if not star.Parent then
+				return
+			end
+			star.Rotation = 0
+			U.tween(star, { Rotation = 90 }, 0.9, Enum.EasingStyle.Quart, Enum.EasingDirection.InOut)
+			U.tween(starScale, { Scale = 1.45 }, 0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+			task.delay(0.3, function()
+				if star.Parent then
+					U.tween(starScale, { Scale = 1 }, 0.6, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 				end
 			end)
 		end
-		return image
+		function api:Enter()
+			body.ImageTransparency = 1
+			body.Position = UDim2.fromScale(0, 0.12)
+			star.ImageTransparency = 1
+			star.Position = UDim2.fromScale(0.5, STAR_Y - 0.6)
+			star.Rotation = -180
+			starScale.Scale = 0.4
+			U.tween(body, { ImageTransparency = 0, Position = UDim2.new() }, 0.45, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+			task.delay(0.18, function()
+				if not star.Parent then
+					return
+				end
+				U.tween(star, { ImageTransparency = 0, Position = UDim2.fromScale(0.5, STAR_Y), Rotation = 0 }, 0.55,
+					Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+				U.tween(starScale, { Scale = 1 }, 0.55, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+			end)
+		end
+		if props.Animate ~= false then
+			task.spawn(function()
+				task.wait(props.Delay or (1.2 + math.random() * 1.5))
+				while holder.Parent and not Library.Unloaded do
+					if Library.LogoMotion ~= false and star.ImageTransparency < 0.5 then
+						api:Twinkle()
+					end
+					task.wait(3.6 + math.random() * 1.8)
+				end
+			end)
+		end
+		return holder, api
 	end
 end
