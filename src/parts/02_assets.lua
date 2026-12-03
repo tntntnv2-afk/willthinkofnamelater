@@ -147,6 +147,7 @@ do
 		props = props or {}
 		props.Size = UDim2.fromOffset(size, size)
 		props.AnchorPoint = props.AnchorPoint or Vector2.new(0.5, 0.5)
+		props.Rotation = props.Rotation or 0
 		return markImage(parent, "Sparkle", "MarkStar", props)
 	end
 	function U.starfield(parent, count, life, active, look)

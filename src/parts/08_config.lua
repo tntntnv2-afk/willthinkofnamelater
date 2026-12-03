@@ -55,7 +55,33 @@ do
 				end
 			end
 		end
-		return pcall(writefile, dir() .. "/" .. name .. ".json", HttpService:JSONEncode(data))
+		local count = 0
+		for _ in pairs(data) do
+			count += 1
+		end
+		data.__meta = { "Meta", { t = os.time(), n = count } }
+		local ok, why = pcall(writefile, dir() .. "/" .. name .. ".json", HttpService:JSONEncode(data))
+		if ok then
+			Library.ActiveConfig = name
+		end
+		return ok, why
+	end
+	function Library:ConfigInfo(name)
+		local info = { Name = clean(name) }
+		pcall(function()
+			local data = HttpService:JSONDecode(readfile(dir() .. "/" .. info.Name .. ".json"))
+			local meta = type(data) == "table" and type(data.__meta) == "table" and data.__meta[2]
+			if type(meta) == "table" then
+				info.SavedAt, info.Count = tonumber(meta.t), tonumber(meta.n)
+			elseif type(data) == "table" then
+				local count = 0
+				for _ in pairs(data) do
+					count += 1
+				end
+				info.Count = count
+			end
+		end)
+		return info
 	end
 	function Library:LoadConfig(name)
 		name = clean(name)
@@ -75,6 +101,7 @@ do
 				pcall(option.SetValue, option, value)
 			end
 		end
+		Library.ActiveConfig = name
 		return true
 	end
 	function Library:ListConfigs()
@@ -206,72 +233,250 @@ function U.buildSettings(Window)
 	end })
 
 	local configs = page:AddRightGroupbox("Configs")
-	local status = configs:AddLabel("")
-	local function refreshStatus()
-		local name = Library:GetAutoload()
-		status:SetText(name ~= "" and ("Loads <b>" .. name .. "</b> on start") or "No config loads on start")
-	end
-	configs:AddInput("__vesper_configName", { Text = "Config name", Placeholder = "my config" })
-	local picker = configs:AddDropdown("__vesper_configList", { Text = "Saved configs", Values = Library:ListConfigs() })
-	local function refreshList()
-		picker:SetValues(Library:ListConfigs())
-		refreshStatus()
-	end
-	local function chosen()
-		local typed = Options.__vesper_configName.Value
-		if typed ~= "" then
-			return typed
+	local function ago(stamp)
+		if not stamp then
+			return nil
 		end
-		return picker.Value
+		local seconds = math.max(0, os.time() - stamp)
+		if seconds < 60 then
+			return "just now"
+		elseif seconds < 3600 then
+			return math.floor(seconds / 60) .. "m ago"
+		elseif seconds < 86400 then
+			return math.floor(seconds / 3600) .. "h ago"
+		end
+		return math.floor(seconds / 86400) .. "d ago"
 	end
-	configs:AddButton({ Text = "Save", Func = function()
-		local name = chosen()
-		if not name or name == "" then
-			Library:Notify("Configs", "Type a name or pick a saved config first.", 4)
+	local newRow = configs:_row(44, "New config", false, true)
+	local newField, newStroke = U.field(newRow, 4, 36)
+	local nameBox = U.new("TextBox", {
+		Name = "Box",
+		BackgroundTransparency = 1,
+		ClearTextOnFocus = false,
+		Text = "",
+		PlaceholderText = "Name a new config",
+		FontFace = U.Font.Semi,
+		TextSize = 14,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		ClipsDescendants = true,
+		Position = UDim2.fromOffset(12, 0),
+		Size = UDim2.new(1, -54, 1, 0),
+		ZIndex = 6,
+		Theme = { TextColor3 = "Text", PlaceholderColor3 = "DimText" },
+		Parent = newField,
+	})
+	local addButton = U.new("TextButton", {
+		Name = "Add",
+		AutoButtonColor = false,
+		Text = "",
+		BorderSizePixel = 0,
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -5, 0.5, 0),
+		Size = UDim2.fromOffset(26, 26),
+		ZIndex = 7,
+		Theme = { BackgroundColor3 = "Accent" },
+		Parent = newField,
+	}, { U.corner(7) })
+	U.icon(addButton, "plus", 15, { Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), ZIndex = 8,
+		Theme = { ImageColor3 = "OnAccent" } })
+	U.press(addButton, 0.9)
+	U.connect(nameBox.Focused, function()
+		U.play(newStroke, { Color = Theme.Accent })
+	end)
+
+	local listRow = configs:_row(0, nil, true, true)
+	local list = U.new("Frame", {
+		Name = "Configs",
+		BackgroundTransparency = 1,
+		Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		ZIndex = 4,
+		Parent = listRow,
+	}, { U.list(6), U.pad(2, 1, 4, 1) })
+	local hint = configs:AddLabel("Click a config to load it. Star one to load it on start.")
+	local refreshList
+
+	local function iconButton(parent, iconName, offset, tint)
+		local button = U.new("TextButton", {
+			Name = iconName,
+			AutoButtonColor = false,
+			Text = "",
+			BackgroundTransparency = 1,
+			BorderSizePixel = 0,
+			AnchorPoint = Vector2.new(1, 0.5),
+			Position = UDim2.new(1, offset, 0.5, 0),
+			Size = UDim2.fromOffset(26, 26),
+			ZIndex = 7,
+			Theme = { BackgroundColor3 = "ElementHover" },
+			Parent = parent,
+		}, { U.corner(7) })
+		local glyph = U.icon(button, iconName, 15, { Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), ZIndex = 8,
+			Theme = { ImageColor3 = tint or "DimText" } })
+		U.connect(button.MouseEnter, function()
+			U.tween(button, { BackgroundTransparency = 0 }, 0.12)
+		end)
+		U.connect(button.MouseLeave, function()
+			U.tween(button, { BackgroundTransparency = 1 }, 0.16)
+		end)
+		U.press(button, 0.9)
+		return button, glyph
+	end
+
+	local function configRow(name, order, starred)
+		local info = Library:ConfigInfo(name)
+		local active = Library.ActiveConfig == name
+		local card = U.new("TextButton", {
+			Name = "Config",
+			AutoButtonColor = false,
+			Text = "",
+			BorderSizePixel = 0,
+			Size = UDim2.new(1, 0, 0, 46),
+			LayoutOrder = order,
+			ZIndex = 5,
+			Theme = { BackgroundColor3 = "Element" },
+			Parent = list,
+		}, { U.corner(9) })
+		local stroke = U.stroke(active and "BorderLight" or "Border")
+		stroke.Parent = card
+		U.hover(card, card, "Element", "ElementHover")
+		local starButton = U.new("TextButton", {
+			Name = "Star",
+			AutoButtonColor = false,
+			Text = "",
+			BackgroundTransparency = 1,
+			Position = UDim2.fromOffset(4, 6),
+			Size = UDim2.fromOffset(34, 34),
+			ZIndex = 7,
+			Parent = card,
+		})
+		local star = U.star(starButton, 18, { Position = UDim2.fromScale(0.5, 0.5), ImageTransparency = starred and 0 or 0.78, ZIndex = 8 })
+		local starScale = U.new("UIScale", { Scale = 1, Parent = star })
+		local title = U.text({
+			Name = "Name",
+			Text = name,
+			FontFace = U.Font.Semi,
+			Position = UDim2.fromOffset(42, 7),
+			Size = UDim2.new(1, -108, 0, 16),
+			TextTruncate = Enum.TextTruncate.AtEnd,
+			ZIndex = 6,
+			Theme = { TextColor3 = active and "Text" or "SubText" },
+			Parent = card,
+		})
+		local parts = {}
+		if info.Count then
+			table.insert(parts, info.Count .. (info.Count == 1 and " setting" or " settings"))
+		end
+		if starred then
+			table.insert(parts, 1, "Loads on start")
+		elseif ago(info.SavedAt) then
+			table.insert(parts, ago(info.SavedAt))
+		end
+		local metaText = table.concat(parts, "  ·  ")
+		local meta = U.text({
+			Name = "Meta",
+			Text = metaText,
+			TextSize = 12,
+			Position = UDim2.fromOffset(42, 24),
+			Size = UDim2.new(1, -108, 0, 14),
+			TextTruncate = Enum.TextTruncate.AtEnd,
+			ZIndex = 6,
+			Theme = { TextColor3 = "DimText" },
+			Parent = card,
+		})
+		local saveButton = iconButton(card, "save", -36)
+		local trashButton, trashGlyph = iconButton(card, "trash-2", -7)
+		U.connect(card.MouseButton1Click, function()
+			local ok = Library:LoadConfig(name)
+			Library:Notify("Configs", ok and ("Loaded " .. name .. ".") or ("Couldn't load " .. name .. "."), 3)
+			refreshList()
+		end)
+		U.connect(starButton.MouseButton1Click, function()
+			local on = Library:GetAutoload() ~= name
+			Library:SetAutoload(on and name or "")
+			if on then
+				star.ImageTransparency = 0
+				U.tween(star, { Rotation = star.Rotation + 90 }, 0.6, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
+				starScale.Scale = 1.5
+				U.tween(starScale, { Scale = 1 }, 0.45, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+				task.delay(0.5, refreshList)
+			else
+				refreshList()
+			end
+		end)
+		U.connect(saveButton.MouseButton1Click, function()
+			local ok = Library:SaveConfig(name)
+			Library:Notify("Configs", ok and ("Saved over " .. name .. ".") or "Couldn't save: your executor has no file access.", 3)
+			refreshList()
+		end)
+		local armed = 0
+		U.connect(trashButton.MouseButton1Click, function()
+			if os.clock() - armed < 2.5 then
+				Library:DeleteConfig(name)
+				if Library:GetAutoload() == name then
+					Library:SetAutoload("")
+				end
+				if Library.ActiveConfig == name then
+					Library.ActiveConfig = nil
+				end
+				refreshList()
+				return
+			end
+			armed = os.clock()
+			local mine = armed
+			U.paint(trashGlyph, { ImageColor3 = "Bad" })
+			U.paint(meta, { TextColor3 = "Bad" })
+			meta.Text = "Click again to delete"
+			task.delay(2.5, function()
+				if armed == mine and card.Parent then
+					U.paint(trashGlyph, { ImageColor3 = "DimText" })
+					U.paint(meta, { TextColor3 = "DimText" })
+					meta.Text = metaText
+				end
+			end)
+		end)
+	end
+
+	refreshList = function()
+		for _, child in ipairs(list:GetChildren()) do
+			if child:IsA("GuiObject") then
+				child:Destroy()
+			end
+		end
+		local names = Library:ListConfigs()
+		local starred = Library:GetAutoload()
+		table.sort(names, function(a, b)
+			if (a == starred) ~= (b == starred) then
+				return a == starred
+			end
+			return string.lower(a) < string.lower(b)
+		end)
+		for order, name in ipairs(names) do
+			configRow(name, order, name == starred)
+		end
+		hint:SetText(#names == 0 and "No configs yet. Name one above to save your current settings."
+			or "Click a config to load it. Star one to load it on start.")
+	end
+	local function saveNew()
+		local name = tostring(nameBox.Text or ""):gsub("[%c/\\:%*%?\"<>|]", ""):gsub("^%s+", ""):gsub("%s+$", "")
+		if name == "" then
+			Library:Notify("Configs", "Type a name first.", 3)
 			return
 		end
 		local ok = Library:SaveConfig(name)
-		Library:Notify("Configs", ok and ("Saved " .. name .. ".") or "Couldn't save: your executor has no file access.", 4)
-		refreshList()
+		Library:Notify("Configs", ok and ("Saved " .. name .. ".") or "Couldn't save: your executor has no file access.", 3)
 		if ok then
-			picker:SetValue(name)
+			nameBox.Text = ""
 		end
-	end })
-	configs:AddButton({ Text = "Load", Func = function()
-		local name = picker.Value or chosen()
-		if not name or name == "" then
-			Library:Notify("Configs", "Pick a saved config first.", 4)
-			return
-		end
-		Library:Notify("Configs", Library:LoadConfig(name) and ("Loaded " .. name .. ".") or ("Couldn't load " .. tostring(name) .. "."), 4)
-	end })
-	configs:AddButton({ Text = "Delete", Func = function()
-		local name = picker.Value
-		if not name then
-			Library:Notify("Configs", "Pick a saved config first.", 4)
-			return
-		end
-		Library:DeleteConfig(name)
-		if Library:GetAutoload() == name then
-			Library:SetAutoload("")
-		end
-		Library:Notify("Configs", "Deleted " .. name .. ".", 4)
 		refreshList()
-	end })
-	configs:AddButton({ Text = "Load on start", Func = function()
-		local name = picker.Value
-		if not name then
-			Library:Notify("Configs", "Pick a saved config first.", 4)
-			return
+	end
+	U.connect(addButton.MouseButton1Click, saveNew)
+	U.connect(nameBox.FocusLost, function(enter)
+		U.play(newStroke, { Color = Theme.Border })
+		if enter then
+			saveNew()
 		end
-		Library:SetAutoload(name)
-		refreshStatus()
-	end })
-	configs:AddButton({ Text = "Stop loading on start", Func = function()
-		Library:SetAutoload("")
-		refreshStatus()
-	end })
-	refreshStatus()
+	end)
+	refreshList()
 	U.refreshConfigList = refreshList
 	if U.buildPerformance then
 		U.buildPerformance(tab, saved)
