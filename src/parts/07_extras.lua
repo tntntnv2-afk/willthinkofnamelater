@@ -236,7 +236,7 @@ function U.buildExtras(gui)
 		local shown = 0
 		for index, bind in ipairs(U.keybinds) do
 			local on = bind.Host.get()
-			if bind.Key or bind.Mode == "Always" then
+			if not bind.Hidden and (bind.Key or bind.Mode == "Always") then
 				if Library.KeybindListPinned or on then
 					shown += 1
 					local row = U.new("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 18), LayoutOrder = index, ZIndex = 61,

@@ -154,6 +154,102 @@ function U.field(row, y, height)
 	return field, stroke
 end
 
+local function slotKit(wrap, name, host, slots, reserve, onRender, render)
+	local set = host.set
+	function wrap:AddKeybind(keyId, keyOpts)
+		keyOpts = keyOpts or {}
+		local bind = U.keybind(keyId, keyOpts, host)
+		wrap.Bind = bind
+		local chip = U.new("TextButton", {
+			Name = "Key",
+			AutoButtonColor = false,
+			BorderSizePixel = 0,
+			FontFace = U.Font.Semi,
+			TextSize = 12,
+			Text = "",
+			Size = UDim2.fromOffset(0, 22),
+			AutomaticSize = Enum.AutomaticSize.X,
+			LayoutOrder = 1,
+			ZIndex = 7,
+			Theme = { BackgroundColor3 = "ElementAlt", TextColor3 = "SubText" },
+			Parent = slots,
+		}, { U.corner(6), U.pad(0, 8, 0, 8) })
+		local chipStroke = U.stroke("Border")
+		chipStroke.Parent = chip
+		reserve(52)
+		local function refresh()
+			chip.Text = bind.Mode == "Always" and "Always" or U.keyName(bind.Key, true)
+		end
+		bind.Refresh = refresh
+		refresh()
+		table.insert(onRender, function(on)
+			U.paint(chipStroke, { Color = (on and bind.Key) and "Accent" or "Border" })
+			U.paint(chip, { BackgroundColor3 = "ElementAlt", TextColor3 = (on and bind.Key) and "Text" or "SubText" })
+		end)
+		U.connect(chip.MouseButton1Click, function()
+			chip.Text = "..."
+			U.paint(chipStroke, { Color = "Accent" })
+			U.capture = function(key)
+				bind:SetValue(key)
+				render(true)
+			end
+		end)
+		U.connect(chip.MouseButton2Click, function()
+			bind:CycleMode()
+			chip.Text = bind.Mode
+			task.delay(0.9, function()
+				if chip.Parent and not U.capture then
+					refresh()
+				end
+			end)
+		end)
+		U.hover(chip, chip, "ElementAlt", "ElementHover")
+		U.press(chip, 0.94)
+		if bind.Mode == "Always" then
+			set(true)
+		end
+		render(true)
+		return wrap
+	end
+	wrap.AddKeyPicker = wrap.AddKeybind
+	function wrap:AddColorPicker(colorId, colorOpts)
+		colorOpts = colorOpts or {}
+		local colorOption = U.option(colorId, "ColorPicker", typeof(colorOpts.Default) == "Color3" and colorOpts.Default or Color3.new(1, 1, 1))
+		wrap.Color = colorOption
+		local dot = U.new("TextButton", {
+			Name = "Color",
+			AutoButtonColor = false,
+			Text = "",
+			BorderSizePixel = 0,
+			BackgroundColor3 = colorOption.Value,
+			Size = UDim2.fromOffset(30, 18),
+			LayoutOrder = 2,
+			ZIndex = 7,
+			Parent = slots,
+		}, { U.corner(6), U.stroke("BorderLight") })
+		U.press(dot, 0.92)
+		reserve(30)
+		local function setColor(color, silent)
+			if typeof(color) ~= "Color3" then
+				return
+			end
+			colorOption.Value = color
+			dot.BackgroundColor3 = color
+			if not silent then
+				U.fire(colorOpts.Callback, color)
+			end
+			colorOption:fire()
+		end
+		function colorOption:SetValue(color)
+			setColor(color)
+		end
+		U.connect(dot.MouseButton1Click, function()
+			U.openColorPicker(dot, colorOption.Value, colorOpts.Text or (name .. " colour"), setColor)
+		end)
+		return wrap
+	end
+end
+
 function Box:AddToggle(id, opts)
 	opts = opts or {}
 	local name = tostring(opts.Text or id or "Toggle")
@@ -268,97 +364,97 @@ function Box:AddToggle(id, opts)
 	local host = { name = name, get = function()
 		return option.Value
 	end, set = set }
-	function wrap:AddKeybind(keyId, keyOpts)
-		keyOpts = keyOpts or {}
-		local bind = U.keybind(keyId, keyOpts, host)
-		local chip = U.new("TextButton", {
-			Name = "Key",
-			AutoButtonColor = false,
-			BorderSizePixel = 0,
-			FontFace = U.Font.Semi,
-			TextSize = 12,
-			Text = "",
-			Size = UDim2.fromOffset(0, 22),
-			AutomaticSize = Enum.AutomaticSize.X,
-			LayoutOrder = 1,
-			ZIndex = 7,
-			Theme = { BackgroundColor3 = "ElementAlt", TextColor3 = "SubText" },
-			Parent = slots,
-		}, { U.corner(6), U.pad(0, 8, 0, 8) })
-		local chipStroke = U.stroke("Border")
-		chipStroke.Parent = chip
-		reserve(52)
-		local function refresh()
-			chip.Text = bind.Mode == "Always" and "Always" or U.keyName(bind.Key, true)
-		end
-		bind.Refresh = refresh
-		refresh()
-		table.insert(onRender, function(on)
-			U.paint(chipStroke, { Color = (on and bind.Key) and "Accent" or "Border" })
-			U.paint(chip, { BackgroundColor3 = "ElementAlt", TextColor3 = (on and bind.Key) and "Text" or "SubText" })
-		end)
-		U.connect(chip.MouseButton1Click, function()
-			chip.Text = "..."
-			U.paint(chipStroke, { Color = "Accent" })
-			U.capture = function(key)
-				bind:SetValue(key)
-				render(true)
-			end
-		end)
-		U.connect(chip.MouseButton2Click, function()
-			bind:CycleMode()
-			chip.Text = bind.Mode
-			task.delay(0.9, function()
-				if chip.Parent and not U.capture then
-					refresh()
-				end
-			end)
-		end)
-		U.hover(chip, chip, "ElementAlt", "ElementHover")
-		U.press(chip, 0.94)
-		if bind.Mode == "Always" then
-			set(true)
-		end
-		render(true)
-		return wrap
-	end
-	wrap.AddKeyPicker = wrap.AddKeybind
-	function wrap:AddColorPicker(colorId, colorOpts)
-		colorOpts = colorOpts or {}
-		local colorOption = U.option(colorId, "ColorPicker", typeof(colorOpts.Default) == "Color3" and colorOpts.Default or Color3.new(1, 1, 1))
-		local dot = U.new("TextButton", {
-			Name = "Color",
-			AutoButtonColor = false,
-			Text = "",
-			BorderSizePixel = 0,
-			BackgroundColor3 = colorOption.Value,
-			Size = UDim2.fromOffset(30, 18),
-			LayoutOrder = 2,
-			ZIndex = 7,
-			Parent = slots,
-		}, { U.corner(6), U.stroke("BorderLight") })
-		U.press(dot, 0.92)
-		reserve(30)
-		local function setColor(color, silent)
-			if typeof(color) ~= "Color3" then
-				return
-			end
-			colorOption.Value = color
-			dot.BackgroundColor3 = color
-			if not silent then
-				U.fire(colorOpts.Callback, color)
-			end
-			colorOption:fire()
-		end
-		function colorOption:SetValue(color)
-			setColor(color)
-		end
-		U.connect(dot.MouseButton1Click, function()
-			U.openColorPicker(dot, colorOption.Value, colorOpts.Text or (name .. " colour"), setColor)
-		end)
-		return wrap
-	end
+	slotKit(wrap, name, host, slots, reserve, onRender, render)
 	return wrap
+end
+
+local function slotRow(box, name)
+	local row = box:_row(38, name)
+	local label = U.text({
+		Name = "Label",
+		Text = name,
+		Position = UDim2.fromOffset(1, 0),
+		Size = UDim2.new(1, -1, 1, 0),
+		TextTruncate = Enum.TextTruncate.AtEnd,
+		ZIndex = 5,
+		Theme = { TextColor3 = "SubText" },
+		Parent = row,
+	})
+	local slots = U.new("Frame", {
+		Name = "Slots",
+		BackgroundTransparency = 1,
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, 0, 0.5, 0),
+		Size = UDim2.fromOffset(0, 24),
+		AutomaticSize = Enum.AutomaticSize.X,
+		ZIndex = 6,
+		Parent = row,
+	}, { U.list(7, true, { HorizontalAlignment = Enum.HorizontalAlignment.Right, VerticalAlignment = Enum.VerticalAlignment.Center }) })
+	local slotWidth = 0
+	local function reserve(amount)
+		slotWidth += amount + 7
+		label.Size = UDim2.new(1, -1 - slotWidth, 1, 0)
+	end
+	return row, label, slots, reserve
+end
+
+function Box:AddKeybind(id, opts)
+	opts = opts or {}
+	local name = tostring(opts.Text or id or "Keybind")
+	local _, _, slots, reserve = slotRow(self, name)
+	local state = false
+	local onRender = {}
+	local function render()
+		for _, fn in ipairs(onRender) do
+			fn(state)
+		end
+	end
+	local press = opts.Mode == "Press"
+	local host = { name = name, get = function()
+		return state
+	end }
+	function host.set(value)
+		if press then
+			if value then
+				U.fire(opts.Callback)
+			end
+			return
+		end
+		value = value and true or false
+		if state == value then
+			return
+		end
+		state = value
+		render()
+		U.refreshKeybindList()
+		U.fire(opts.Callback, state)
+	end
+	local wrap = {}
+	slotKit(wrap, name, host, slots, reserve, onRender, render)
+	local keyOpts = table.clone(opts)
+	if press then
+		keyOpts.Mode = "Toggle"
+	end
+	wrap:AddKeybind(id, keyOpts)
+	local bind = wrap.Bind
+	bind.Press = press
+	if press or opts.ShowInList == false then
+		bind.Hidden = true
+	end
+	return bind
+end
+Box.AddKeyPicker = Box.AddKeybind
+
+function Box:AddColorPicker(id, opts)
+	opts = opts or {}
+	local name = tostring(opts.Text or id or "Colour")
+	local _, _, slots, reserve = slotRow(self, name)
+	local wrap = {}
+	slotKit(wrap, name, { name = name, get = function()
+		return false
+	end, set = function() end }, slots, reserve, {}, function() end)
+	wrap:AddColorPicker(id, opts)
+	return wrap.Color
 end
 
 function Box:AddSlider(id, opts)

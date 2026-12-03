@@ -478,6 +478,7 @@ function U.buildSettings(Window)
 	end)
 	refreshList()
 	U.refreshConfigList = refreshList
+	Library.RefreshConfigList = refreshList
 	if U.buildPerformance then
 		U.buildPerformance(tab, saved)
 	end

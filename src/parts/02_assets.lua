@@ -196,6 +196,12 @@ do
 			alive = false
 		end
 	end
+	function Library:Starfield(parent, count, active, look)
+		return U.starfield(parent, tonumber(count) or 8, nil, active, look)
+	end
+	function Library:Logo(parent, size, props)
+		return U.logo(parent, size or 18, props)
+	end
 	function U.logo(parent, size, props)
 		props = props or {}
 		local holder = U.new("Frame", {
