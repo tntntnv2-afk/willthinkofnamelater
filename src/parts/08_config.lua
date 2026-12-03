@@ -165,8 +165,8 @@ function U.buildSettings(Window)
 			keyButton:SetText("Menu key: " .. U.keyName(Library.MenuKey))
 		end
 	end })
-	local SCALES = { "75%", "90%", "100%", "110%", "125%" }
-	menu:AddDropdown("__vesper_scale", { Text = "Menu size", Values = SCALES, Default = "100%", Callback = function(value)
+	local SCALES = { "70%", "75%", "85%", "90%", "100%", "110%", "125%" }
+	menu:AddDropdown("__vesper_scale", { Text = "Menu size", Values = SCALES, Default = "85%", Callback = function(value)
 		local number = tonumber((tostring(value):gsub("%%", "")))
 		if number then
 			Library:SetScale(number / 100)

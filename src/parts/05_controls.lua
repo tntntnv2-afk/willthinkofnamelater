@@ -24,7 +24,6 @@ function U.section(sub, column, title, iconName)
 		ZIndex = 4,
 		Parent = card,
 	})
-	U.sweep(head, 16)
 	local hasIcon = Library:HasIcon(iconName)
 	if hasIcon then
 		U.icon(head, iconName, 15, { Position = UDim2.new(0, 14, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5), ZIndex = 5,
@@ -749,7 +748,8 @@ function Box:AddDropdown(id, opts)
 							BorderSizePixel = 0,
 							AnchorPoint = Vector2.new(0, 0.5),
 							Position = UDim2.new(0, 2, 0.5, 0),
-							Size = UDim2.fromOffset(3, 14),
+							Size = UDim2.fromOffset(0, 0),
+							BackgroundTransparency = 1,
 							ZIndex = 8,
 							Theme = { BackgroundColor3 = "Accent" },
 							Parent = item,

@@ -125,21 +125,6 @@ function Library:CreateWindow(info)
 	})
 	local scale = U.new("UIScale", { Scale = Library.Scale, Parent = shell })
 	U.shell, U.shellScale = shell, scale
-	U.buildGrid(shell, width, height)
-	for index, spread in ipairs({ 22, 12, 5 }) do
-		U.new("Frame", {
-			Name = "Shadow",
-			BorderSizePixel = 0,
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.new(0.5, 0, 0.5, 8),
-			Size = UDim2.new(1, spread * 2, 1, spread * 2),
-			BackgroundTransparency = 0.94 - index * 0.035,
-			ZIndex = 0,
-			Theme = { BackgroundColor3 = "Shadow" },
-			Parent = shell,
-		}, { U.corner(14 + spread) })
-	end
-
 	local main = U.new("Frame", {
 		Name = "Main",
 		BorderSizePixel = 0,
@@ -315,7 +300,9 @@ function Library:CreateWindow(info)
 		BorderSizePixel = 0,
 		AnchorPoint = Vector2.new(0, 0.5),
 		Position = UDim2.new(0, -1, 0.5, 0),
-		Size = UDim2.fromOffset(3, 16),
+		Size = UDim2.fromOffset(0, 0),
+		BackgroundTransparency = 1,
+		Visible = false,
 		ZIndex = 5,
 		Theme = { BackgroundColor3 = "Accent" },
 		Parent = tabGlow,
@@ -723,15 +710,24 @@ function Library:CreateWindow(info)
 				ZIndex = 3,
 				Theme = { ScrollBarImageColor3 = "BorderLight" },
 				Parent = pages,
-			}, { U.pad(2, 16, 14, 16) })
+			}, { U.pad(2, 0, 14, 0) })
 			sub.Page = page
+			local columns = U.new("Frame", {
+				Name = "Columns",
+				BackgroundTransparency = 1,
+				Position = UDim2.fromOffset(16, 0),
+				Size = UDim2.new(1, -32, 0, 0),
+				AutomaticSize = Enum.AutomaticSize.Y,
+				ZIndex = 3,
+				Parent = page,
+			})
 			sub.Left = U.new("Frame", {
 				Name = "Left",
 				BackgroundTransparency = 1,
 				Size = sub.OneColumn and UDim2.new(1, 0, 0, 0) or UDim2.new(0.5, -6, 0, 0),
 				AutomaticSize = Enum.AutomaticSize.Y,
 				ZIndex = 3,
-				Parent = page,
+				Parent = columns,
 			}, { U.list(12) })
 			sub.Right = sub.OneColumn and sub.Left or U.new("Frame", {
 				Name = "Right",
@@ -740,7 +736,7 @@ function Library:CreateWindow(info)
 				Size = UDim2.new(0.5, -6, 0, 0),
 				AutomaticSize = Enum.AutomaticSize.Y,
 				ZIndex = 3,
-				Parent = page,
+				Parent = columns,
 			}, { U.list(12) })
 			table.insert(tab.Subs, sub)
 			local api = {}
