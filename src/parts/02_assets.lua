@@ -149,7 +149,8 @@ do
 		props.AnchorPoint = props.AnchorPoint or Vector2.new(0.5, 0.5)
 		return markImage(parent, "Sparkle", "MarkStar", props)
 	end
-	function U.starfield(parent, count, life)
+	function U.starfield(parent, count, life, active, look)
+		look = look or {}
 		local alive = true
 		local function spawn()
 			local size = math.random(4, 9)
@@ -157,9 +158,10 @@ do
 				Position = UDim2.fromScale(0.06 + math.random() * 0.9, 0.12 + math.random() * 0.76),
 				ImageTransparency = 1,
 				Rotation = math.random(0, 89),
+				ZIndex = parent.ZIndex,
 			})
-			local glow = 0.45 + math.random() * 0.35
-			local rise = 0.5 + math.random() * 0.6
+			local glow = (look.Glow or 0.45) + math.random() * 0.35
+			local rise = (look.Rise or 0.5) + math.random() * (look.Rise or 0.5) * 1.2
 			U.tween(star, { ImageTransparency = glow, Rotation = star.Rotation + 45 }, rise, Enum.EasingStyle.Sine, Enum.EasingDirection.Out)
 			task.delay(rise, function()
 				if star.Parent then
@@ -176,14 +178,14 @@ do
 			end
 			while alive and parent.Parent and not Library.Unloaded and os.clock() < stopAt do
 				task.wait(0.18 + math.random() * 0.3)
-				if alive and parent.Parent and Library.LogoMotion ~= false then
+				if alive and parent.Parent and Library.LogoMotion ~= false and (not active or active()) then
 					local shown = 0
 					for _, child in ipairs(parent:GetChildren()) do
 						if child.Name == "Sparkle" then
 							shown += 1
 						end
 					end
-					if shown < count then
+					for _ = 1, math.min(look.Burst or 1, count - shown) do
 						spawn()
 					end
 				end

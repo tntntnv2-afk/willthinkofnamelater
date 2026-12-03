@@ -525,7 +525,8 @@ do
 		props.AnchorPoint = props.AnchorPoint or Vector2.new(0.5, 0.5)
 		return markImage(parent, "Sparkle", "MarkStar", props)
 	end
-	function U.starfield(parent, count, life)
+	function U.starfield(parent, count, life, active, look)
+		look = look or {}
 		local alive = true
 		local function spawn()
 			local size = math.random(4, 9)
@@ -533,9 +534,10 @@ do
 				Position = UDim2.fromScale(0.06 + math.random() * 0.9, 0.12 + math.random() * 0.76),
 				ImageTransparency = 1,
 				Rotation = math.random(0, 89),
+				ZIndex = parent.ZIndex,
 			})
-			local glow = 0.45 + math.random() * 0.35
-			local rise = 0.5 + math.random() * 0.6
+			local glow = (look.Glow or 0.45) + math.random() * 0.35
+			local rise = (look.Rise or 0.5) + math.random() * (look.Rise or 0.5) * 1.2
 			U.tween(star, { ImageTransparency = glow, Rotation = star.Rotation + 45 }, rise, Enum.EasingStyle.Sine, Enum.EasingDirection.Out)
 			task.delay(rise, function()
 				if star.Parent then
@@ -552,14 +554,14 @@ do
 			end
 			while alive and parent.Parent and not Library.Unloaded and os.clock() < stopAt do
 				task.wait(0.18 + math.random() * 0.3)
-				if alive and parent.Parent and Library.LogoMotion ~= false then
+				if alive and parent.Parent and Library.LogoMotion ~= false and (not active or active()) then
 					local shown = 0
 					for _, child in ipairs(parent:GetChildren()) do
 						if child.Name == "Sparkle" then
 							shown += 1
 						end
 					end
-					if shown < count then
+					for _ = 1, math.min(look.Burst or 1, count - shown) do
 						spawn()
 					end
 				end
@@ -1090,6 +1092,21 @@ function Library:CreateWindow(info)
 		ZIndex = 0,
 		Parent = main,
 	})
+
+	local sky = U.new("Frame", {
+		Name = "Sky",
+		BackgroundTransparency = 1,
+		ClipsDescendants = true,
+		Position = UDim2.fromOffset(4, 4),
+		Size = UDim2.new(1, -8, 1, -8),
+		ZIndex = 19,
+		Parent = main,
+	})
+	if info.Stars ~= false then
+		U.starfield(sky, tonumber(info.Stars) or 26, nil, function()
+			return shell.Visible and Library.Stars ~= false
+		end, { Glow = 0.5, Rise = 1.3, Burst = 3 })
+	end
 
 	local rim = U.new("Frame", {
 		Name = "Rim",
@@ -3970,6 +3987,10 @@ function U.buildSettings(Window)
 		Library:SetWatermark(on)
 		U.writeMenu("watermark", on)
 	end })
+	menu:AddToggle("__vesper_stars", { Text = "Stars", Default = true, Callback = function(on)
+		Library.Stars = on
+		U.writeMenu("stars", on)
+	end })
 	menu:AddToggle("__vesper_binds", { Text = "Keybind list", Default = false, Callback = function(on)
 		Library:SetKeybindList(on)
 		U.writeMenu("binds", on)
@@ -4074,6 +4095,10 @@ function U.buildSettings(Window)
 		if tonumber(saved.scale) and table.find(SCALES, tostring(saved.scale) .. "%") then
 			Options.__vesper_scale:SetValue(tostring(saved.scale) .. "%")
 			Library:SetScale(saved.scale / 100)
+		end
+		if saved.stars == false then
+			Options.__vesper_stars:SetValue(false)
+			Library.Stars = false
 		end
 		if saved.watermark == false then
 			Options.__vesper_watermark:SetValue(false)

@@ -145,6 +145,21 @@ function Library:CreateWindow(info)
 		Parent = main,
 	})
 
+	local sky = U.new("Frame", {
+		Name = "Sky",
+		BackgroundTransparency = 1,
+		ClipsDescendants = true,
+		Position = UDim2.fromOffset(4, 4),
+		Size = UDim2.new(1, -8, 1, -8),
+		ZIndex = 19,
+		Parent = main,
+	})
+	if info.Stars ~= false then
+		U.starfield(sky, tonumber(info.Stars) or 26, nil, function()
+			return shell.Visible and Library.Stars ~= false
+		end, { Glow = 0.5, Rise = 1.3, Burst = 3 })
+	end
+
 	local rim = U.new("Frame", {
 		Name = "Rim",
 		BackgroundTransparency = 1,

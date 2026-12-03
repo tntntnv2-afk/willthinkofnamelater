@@ -177,6 +177,10 @@ function U.buildSettings(Window)
 		Library:SetWatermark(on)
 		U.writeMenu("watermark", on)
 	end })
+	menu:AddToggle("__vesper_stars", { Text = "Stars", Default = true, Callback = function(on)
+		Library.Stars = on
+		U.writeMenu("stars", on)
+	end })
 	menu:AddToggle("__vesper_binds", { Text = "Keybind list", Default = false, Callback = function(on)
 		Library:SetKeybindList(on)
 		U.writeMenu("binds", on)
@@ -281,6 +285,10 @@ function U.buildSettings(Window)
 		if tonumber(saved.scale) and table.find(SCALES, tostring(saved.scale) .. "%") then
 			Options.__vesper_scale:SetValue(tostring(saved.scale) .. "%")
 			Library:SetScale(saved.scale / 100)
+		end
+		if saved.stars == false then
+			Options.__vesper_stars:SetValue(false)
+			Library.Stars = false
 		end
 		if saved.watermark == false then
 			Options.__vesper_watermark:SetValue(false)
