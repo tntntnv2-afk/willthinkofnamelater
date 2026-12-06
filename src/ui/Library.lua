@@ -1832,7 +1832,8 @@ function Library:CreateWindow(info)
 		scale.Scale = Library.Scale * 0.92
 		U.play(scale, { Scale = Library.Scale }, TweenInfo.new(0.5, Enum.EasingStyle.Quint, Enum.EasingDirection.Out))
 		U.play(markScale, { Scale = 1 }, TweenInfo.new(0.45, Enum.EasingStyle.Back, Enum.EasingDirection.Out))
-		task.delay(1.05, function()
+		local shownAt, ended = os.clock(), false
+		local function lift()
 			if not curtain.Parent then
 				return
 			end
@@ -1841,7 +1842,36 @@ function Library:CreateWindow(info)
 			U.play(curtain, { BackgroundTransparency = 1 }, TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out))
 			task.wait(0.42)
 			curtain:Destroy()
-		end)
+		end
+		function Window:EndIntro(message)
+			if ended or not curtain.Parent then
+				return
+			end
+			ended = true
+			if message then
+				U.new("TextLabel", {
+					Name = "Message",
+					BackgroundTransparency = 1,
+					AnchorPoint = Vector2.new(0.5, 0),
+					Position = UDim2.new(0.5, 0, 0.5, 48),
+					Size = UDim2.fromOffset(320, 22),
+					Font = Enum.Font.GothamMedium,
+					Text = tostring(message),
+					TextSize = 15,
+					ZIndex = 31,
+					Theme = { TextColor3 = "Text" },
+					Parent = curtain,
+				})
+				return
+			end
+			task.delay(math.max(0, 1.05 - (os.clock() - shownAt)), lift)
+		end
+		if not info.IntroHold then
+			Window:EndIntro()
+		end
+	else
+		function Window:EndIntro()
+		end
 	end
 
 	task.defer(function()
