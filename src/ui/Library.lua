@@ -4064,15 +4064,19 @@ do
 	function Library:DeleteConfig(name)
 		return pcall(delfile, dir() .. "/" .. clean(name) .. ".json")
 	end
+	local function autoloadFile()
+		local player = game:GetService("Players").LocalPlayer
+		return Library.Folder .. "/autoload_" .. tostring(player and player.UserId or 0) .. ".txt"
+	end
 	function Library:SetAutoload(name)
 		ensureDir()
-		pcall(writefile, Library.Folder .. "/autoload.txt", clean(name))
+		pcall(writefile, autoloadFile(), clean(name))
 	end
 	function Library:GetAutoload()
 		local name = ""
 		pcall(function()
-			if isfile(Library.Folder .. "/autoload.txt") then
-				name = readfile(Library.Folder .. "/autoload.txt")
+			if isfile(autoloadFile()) then
+				name = readfile(autoloadFile())
 			end
 		end)
 		return name
