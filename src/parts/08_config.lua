@@ -1,6 +1,10 @@
 do
-	local function dir()
+	local function shared()
 		return Library.Folder .. "/configs"
+	end
+	local function dir()
+		local player = game:GetService("Players").LocalPlayer
+		return shared() .. "/" .. tostring(player and player.UserId or 0)
 	end
 	local migrated = false
 	local function ensureDir()
@@ -8,8 +12,17 @@ do
 			return false
 		end
 		local ok = pcall(function()
-			local fresh = not isfolder(dir())
+			local fresh = not isfolder(shared())
+			local mine = not isfolder(dir())
 			U.ensureFolder(dir())
+			if mine and not fresh and type(listfiles) == "function" then
+				for _, path in ipairs(listfiles(shared())) do
+					local name = tostring(path):match("([^/\\]+%.json)$")
+					if name then
+						writefile(dir() .. "/" .. name, readfile(path))
+					end
+				end
+			end
 			if fresh and not migrated and Library.Folder == "Vesper" and isfolder("Tempest/configs") and type(listfiles) == "function" then
 				for _, path in ipairs(listfiles("Tempest/configs")) do
 					local name = tostring(path):match("([^/\\]+%.json)$")
@@ -45,6 +58,14 @@ do
 				local value = option.Value
 				if option.Type == "Dropdown" and option.Multi then
 					value = U.toList(value)
+					for item in pairs(option.Pending or {}) do
+						table.insert(value, item)
+					end
+					table.sort(value, function(a, b)
+						return tostring(a) < tostring(b)
+					end)
+				elseif option.Type == "Dropdown" and value == nil then
+					value = option.Pending
 				elseif option.Type == "ColorPicker" and typeof(value) == "Color3" then
 					value = { value.R, value.G, value.B }
 				elseif option.Type == "KeyPicker" then
@@ -60,11 +81,32 @@ do
 			count += 1
 		end
 		data.__meta = { "Meta", { t = os.time(), n = count } }
-		local ok, why = pcall(writefile, dir() .. "/" .. name .. ".json", HttpService:JSONEncode(data))
-		if ok then
-			Library.ActiveConfig = name
+		local encoded, body = pcall(function()
+			return HttpService:JSONEncode(data)
+		end)
+		if not encoded then
+			return false, "couldn't encode the config: " .. tostring(body)
 		end
-		return ok, why
+		local path = dir() .. "/" .. name .. ".json"
+		local function written()
+			local ok, back = pcall(readfile, path)
+			return ok and back == body
+		end
+		local ok, why = pcall(writefile, path, body)
+		if not ok then
+			return false, why
+		end
+		if not written() then
+			if type(delfile) == "function" then
+				pcall(delfile, path)
+			end
+			pcall(writefile, path, body)
+			if not written() then
+				return false, "your executor didn't overwrite the file"
+			end
+		end
+		Library.ActiveConfig = name
+		return true
 	end
 	function Library:ConfigInfo(name)
 		local info = { Name = clean(name) }
@@ -85,12 +127,14 @@ do
 	end
 	function Library:LoadConfig(name)
 		name = clean(name)
+		ensureDir()
 		local ok, data = pcall(function()
 			return HttpService:JSONDecode(readfile(dir() .. "/" .. name .. ".json"))
 		end)
 		if not ok or type(data) ~= "table" then
 			return false
 		end
+		local toggles = {}
 		for id, entry in pairs(data) do
 			local option = Options[id]
 			if option and option.SetValue and type(entry) == "table" and option.Type == entry[1] then
@@ -98,6 +142,15 @@ do
 				if option.Type == "ColorPicker" and type(value) == "table" then
 					value = Color3.new(value[1], value[2], value[3])
 				end
+				if option.Type == "Toggle" then
+					toggles[option] = value == true
+				else
+					pcall(option.SetValue, option, value)
+				end
+			end
+		end
+		for option, value in pairs(toggles) do
+			if option.Value ~= value then
 				pcall(option.SetValue, option, value)
 			end
 		end
@@ -408,8 +461,8 @@ function U.buildSettings(Window)
 			end
 		end)
 		U.connect(saveButton.MouseButton1Click, function()
-			local ok = Library:SaveConfig(name)
-			Library:Notify("Configs", ok and ("Saved over " .. name .. ".") or "Couldn't save: your executor has no file access.", 3)
+			local ok, why = Library:SaveConfig(name)
+			Library:Notify("Configs", ok and ("Saved over " .. name .. ".") or ("Couldn't save: " .. tostring(why)), 4)
 			refreshList()
 		end)
 		local armed = 0
@@ -466,8 +519,8 @@ function U.buildSettings(Window)
 			Library:Notify("Configs", "Type a name first.", 3)
 			return
 		end
-		local ok = Library:SaveConfig(name)
-		Library:Notify("Configs", ok and ("Saved " .. name .. ".") or "Couldn't save: your executor has no file access.", 3)
+		local ok, why = Library:SaveConfig(name)
+		Library:Notify("Configs", ok and ("Saved " .. name .. ".") or ("Couldn't save: " .. tostring(why)), 4)
 		if ok then
 			nameBox.Text = ""
 		end

@@ -892,6 +892,7 @@ function Box:AddDropdown(id, opts)
 							changed()
 						else
 							option.Value = value
+							option.Pending = nil
 							changed()
 							close()
 						end
@@ -946,13 +947,19 @@ function Box:AddDropdown(id, opts)
 			for _, item in ipairs(option.Values) do
 				if wanted[tostring(item)] then
 					set[tostring(item)] = true
+					wanted[tostring(item)] = nil
 				end
 			end
 			option.Value = set
+			option.Pending = next(wanted) ~= nil and wanted or nil
 		elseif value ~= nil and table.find(option.Values, value) then
 			option.Value = value
+			option.Pending = nil
 		elseif value == nil then
 			option.Value = nil
+			option.Pending = nil
+		else
+			option.Pending = value
 		end
 		render()
 		option:fire()
@@ -962,18 +969,36 @@ function Box:AddDropdown(id, opts)
 	end
 	function option:SetValues(list)
 		option.Values = list or {}
+		local restored = false
 		if multi then
+			local wanted = table.clone(option.Value)
+			for name in pairs(option.Pending or {}) do
+				wanted[name] = true
+			end
 			local set = {}
 			for _, item in ipairs(option.Values) do
-				if option.Value[tostring(item)] then
-					set[tostring(item)] = true
+				local name = tostring(item)
+				if wanted[name] then
+					restored = restored or not option.Value[name]
+					set[name] = true
+					wanted[name] = nil
 				end
 			end
 			option.Value = set
-		elseif option.Value ~= nil and not table.find(option.Values, option.Value) then
-			option.Value = nil
+			option.Pending = next(wanted) ~= nil and wanted or nil
+		else
+			if option.Value ~= nil and not table.find(option.Values, option.Value) then
+				option.Pending = option.Pending == nil and option.Value or option.Pending
+				option.Value = nil
+			end
+			if option.Pending ~= nil and table.find(option.Values, option.Pending) then
+				option.Value, option.Pending, restored = option.Pending, nil, true
+			end
 		end
 		render()
+		if restored then
+			option:fire()
+		end
 		if option.Open then
 			build()
 			resize()
