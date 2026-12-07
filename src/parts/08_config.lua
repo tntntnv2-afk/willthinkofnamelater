@@ -1,202 +1,392 @@
 do
-	local function shared()
-		return Library.Folder .. "/configs"
-	end
-	local function dir()
-		local player = game:GetService("Players").LocalPlayer
-		return shared() .. "/" .. tostring(player and player.UserId or 0)
-	end
-	local migrated = false
-	local function ensureDir()
-		if not U.hasFiles() then
-			return false
-		end
-		local ok = pcall(function()
-			local fresh = not isfolder(shared())
-			local mine = not isfolder(dir())
-			U.ensureFolder(dir())
-			if mine and not fresh and type(listfiles) == "function" then
-				for _, path in ipairs(listfiles(shared())) do
-					local name = tostring(path):match("([^/\\]+%.json)$")
-					if name then
-						writefile(dir() .. "/" .. name, readfile(path))
-					end
-				end
-			end
-			if fresh and not migrated and Library.Folder == "Vesper" and isfolder("Tempest/configs") and type(listfiles) == "function" then
-				for _, path in ipairs(listfiles("Tempest/configs")) do
-					local name = tostring(path):match("([^/\\]+%.json)$")
-					if name then
-						writefile(dir() .. "/" .. name, readfile(path))
-					end
-				end
-				if isfile("Tempest/autoload.txt") and not isfile("Vesper/autoload.txt") then
-					writefile("Vesper/autoload.txt", readfile("Tempest/autoload.txt"))
-				end
-			end
-			migrated = true
-		end)
-		return ok
+	local RESERVED = { CON = true, PRN = true, AUX = true, NUL = true }
+	for index = 1, 9 do
+		RESERVED["COM" .. index] = true
+		RESERVED["LPT" .. index] = true
 	end
 	local function clean(name)
-		name = tostring(name or ""):gsub("[%c/\\:%*%?\"<>|]", ""):gsub("^%s+", ""):gsub("%s+$", "")
-		return name
+		local cleaned = tostring(name or ""):gsub("[%c/\\:%*%?\"<>|]", "")
+		cleaned = cleaned:gsub("^[%s%.]+", ""):gsub("[%s%.]+$", "")
+		if RESERVED[string.upper(cleaned)] then
+			return ""
+		end
+		return cleaned
 	end
+	local function hasFiles()
+		return U.hasFiles() and type(listfiles) == "function"
+	end
+	local function exists(path)
+		local ok, found = pcall(isfile, path)
+		return ok and found == true
+	end
+	local function dir()
+		return Library.Folder .. "/configs"
+	end
+	local function pathOf(name)
+		return dir() .. "/" .. name .. ".json"
+	end
+	local function userId()
+		local player = game:GetService("Players").LocalPlayer
+		return tostring(player and player.UserId or 0)
+	end
+	local function autoloadPath()
+		return Library.Folder .. "/accounts/" .. userId() .. ".autoload.txt"
+	end
+	local moved = false
+	local function migrate()
+		if moved or not hasFiles() then
+			return
+		end
+		moved = true
+		pcall(function()
+			U.ensureFolder(dir())
+			local mine = dir() .. "/" .. userId()
+			if isfolder(mine) then
+				for _, path in ipairs(listfiles(mine)) do
+					local name = tostring(path):match("([^/\\]+%.json)$")
+					if name and not exists(dir() .. "/" .. name) then
+						writefile(dir() .. "/" .. name, readfile(path))
+					end
+				end
+			end
+			local old = Library.Folder .. "/autoload_" .. userId() .. ".txt"
+			if exists(old) and not exists(autoloadPath()) then
+				U.ensureFolder(Library.Folder .. "/accounts")
+				writefile(autoloadPath(), readfile(old))
+			end
+		end)
+	end
+	local function refresh()
+		if type(Library.RefreshConfigList) == "function" then
+			pcall(Library.RefreshConfigList)
+		end
+	end
+	local function saves(id)
+		return type(id) == "string" and id:sub(1, 8) ~= "__vesper"
+	end
+	local function fits(option, value)
+		local kind = option.Type
+		if kind == "Toggle" then
+			return type(value) == "boolean"
+		elseif kind == "Slider" then
+			return type(value) == "number" and value == value
+		elseif kind == "Input" then
+			return type(value) == "string" or type(value) == "number"
+		elseif kind == "KeyPicker" then
+			return type(value) == "string" or type(value) == "table"
+		elseif kind == "ColorPicker" then
+			return type(value) == "table"
+		elseif kind == "Dropdown" then
+			if option.Multi then
+				return type(value) == "table"
+			end
+			return value == false or type(value) == "string" or type(value) == "number"
+		end
+		return true
+	end
+	local function snapshot(text)
+		local ok, data = pcall(function()
+			return HttpService:JSONDecode(text)
+		end)
+		if not ok or type(data) ~= "table" or type(data.objects) ~= "table" then
+			return nil
+		end
+		local map = {}
+		for _, object in ipairs(data.objects) do
+			if type(object) == "table" and object.idx ~= nil then
+				local okValue, value = pcall(function()
+					return HttpService:JSONEncode({ object.value })
+				end)
+				map[tostring(object.idx)] = okValue and value or "?"
+			end
+		end
+		return map
+	end
+	local function same(a, b)
+		if not (a and b) then
+			return false
+		end
+		for key, value in pairs(a) do
+			if b[key] ~= value then
+				return false
+			end
+		end
+		for key in pairs(b) do
+			if a[key] == nil then
+				return false
+			end
+		end
+		return true
+	end
+
 	function Library:SetFolder(folder)
 		if type(folder) == "string" and folder ~= "" then
 			Library.Folder = folder
 		end
 	end
 	function Library:SaveConfig(name)
-		name = clean(name)
-		if name == "" or not ensureDir() then
-			return false, "no config name or no file access"
+		if not hasFiles() then
+			return false, "Your executor can't save files."
 		end
-		local data = {}
+		name = clean(name)
+		if name == "" then
+			return false, "Enter a config name first."
+		end
+		migrate()
+		local objects, skipped = {}, {}
 		for id, option in pairs(Options) do
-			if type(id) == "string" and id:sub(1, 8) ~= "__vesper" then
-				local value = option.Value
-				if option.Type == "Dropdown" and option.Multi then
-					value = U.toList(value)
+			if saves(id) then
+				local value, plain = option.Value, true
+				if option.Type == "KeyPicker" then
+					value = { tostring(option.Value or "None"), option.Mode }
+				elseif option.Type == "ColorPicker" then
+					value = typeof(value) == "Color3" and { value.R, value.G, value.B } or nil
+					plain = value ~= nil
+				elseif option.Type == "Dropdown" and option.Multi then
+					local list = U.toList(value)
 					for item in pairs(option.Pending or {}) do
-						table.insert(value, item)
+						table.insert(list, item)
 					end
-					table.sort(value, function(a, b)
-						return tostring(a) < tostring(b)
+					table.sort(list, function(x, y)
+						return tostring(x) < tostring(y)
 					end)
-				elseif option.Type == "Dropdown" and value == nil then
-					value = option.Pending
-				elseif option.Type == "ColorPicker" and typeof(value) == "Color3" then
-					value = { value.R, value.G, value.B }
-				elseif option.Type == "KeyPicker" then
-					value = { option.Value, option.Mode }
+					value = list
+				elseif option.Type == "Dropdown" then
+					if option.Pending ~= nil then
+						value = option.Pending
+					end
+					if value == nil then
+						value = false
+					end
 				end
-				if type(value) ~= "userdata" then
-					data[id] = { option.Type, value }
+				local kind = type(value)
+				if kind ~= "string" and kind ~= "number" and kind ~= "boolean" and kind ~= "table" then
+					plain = false
+				end
+				local okValue = plain and pcall(function()
+					return HttpService:JSONEncode({ value })
+				end)
+				if okValue then
+					table.insert(objects, { type = option.Type, idx = id, value = value })
+				else
+					table.insert(skipped, tostring(id))
 				end
 			end
 		end
-		local count = 0
-		for _ in pairs(data) do
-			count += 1
-		end
-		data.__meta = { "Meta", { t = os.time(), n = count } }
-		local encoded, body = pcall(function()
-			return HttpService:JSONEncode(data)
+		table.sort(objects, function(x, y)
+			return tostring(x.idx) < tostring(y.idx)
 		end)
-		if not encoded then
-			return false, "couldn't encode the config: " .. tostring(body)
+		local okEncode, encoded = pcall(function()
+			return HttpService:JSONEncode({ objects = objects, saved = os.time() })
+		end)
+		if not okEncode then
+			return false, "Couldn't encode the config: " .. tostring(encoded)
 		end
-		local path = dir() .. "/" .. name .. ".json"
+		local path = pathOf(name)
+		local want = snapshot(encoded)
 		local function written()
-			local ok, back = pcall(readfile, path)
-			return ok and back == body
+			local okRead, back = pcall(readfile, path)
+			if not okRead or type(back) ~= "string" then
+				return false
+			end
+			return back == encoded or same(want, snapshot(back))
 		end
-		local ok, why = pcall(writefile, path, body)
+		local ok, err = pcall(function()
+			U.ensureFolder(dir())
+			writefile(path, encoded)
+		end)
 		if not ok then
-			return false, why
+			return false, "Couldn't write the file: " .. tostring(err)
 		end
 		if not written() then
 			if type(delfile) == "function" then
 				pcall(delfile, path)
 			end
-			pcall(writefile, path, body)
+			pcall(writefile, path, encoded)
 			if not written() then
-				return false, "your executor didn't overwrite the file"
+				pcall(writefile, path, encoded)
+			end
+			if not written() then
+				return false, "Your executor didn't overwrite the file (it still has the old settings)."
 			end
 		end
 		Library.ActiveConfig = name
-		return true
+		refresh()
+		return true, name, #objects, skipped
 	end
 	function Library:ConfigInfo(name)
 		local info = { Name = clean(name) }
 		pcall(function()
-			local data = HttpService:JSONDecode(readfile(dir() .. "/" .. info.Name .. ".json"))
-			local meta = type(data) == "table" and type(data.__meta) == "table" and data.__meta[2]
-			if type(meta) == "table" then
-				info.SavedAt, info.Count = tonumber(meta.t), tonumber(meta.n)
-			elseif type(data) == "table" then
-				local count = 0
-				for _ in pairs(data) do
-					count += 1
-				end
-				info.Count = count
+			local data = HttpService:JSONDecode(readfile(pathOf(info.Name)))
+			if type(data) ~= "table" then
+				return
 			end
+			if type(data.objects) == "table" then
+				info.SavedAt, info.Count = tonumber(data.saved), #data.objects
+				return
+			end
+			local meta = type(data.__meta) == "table" and data.__meta[2]
+			local count = 0
+			for _ in pairs(data) do
+				count += 1
+			end
+			info.SavedAt, info.Count = type(meta) == "table" and tonumber(meta.t) or nil, type(meta) == "table" and tonumber(meta.n) or count
 		end)
 		return info
 	end
 	function Library:LoadConfig(name)
+		if not hasFiles() then
+			return false, "Your executor can't read files."
+		end
+		migrate()
 		name = clean(name)
-		ensureDir()
+		local path = pathOf(name)
+		if name == "" or not exists(path) then
+			return false, "Config not found."
+		end
 		local ok, data = pcall(function()
-			return HttpService:JSONDecode(readfile(dir() .. "/" .. name .. ".json"))
+			return HttpService:JSONDecode(readfile(path))
 		end)
 		if not ok or type(data) ~= "table" then
-			return false
+			return false, "That config file is corrupted."
 		end
-		local toggles = {}
-		for id, entry in pairs(data) do
+		local entries, kinds = {}, {}
+		if type(data.objects) == "table" then
+			for _, object in ipairs(data.objects) do
+				if type(object) == "table" and object.idx ~= nil then
+					entries[object.idx] = object.value
+					kinds[object.idx] = object.type
+				end
+			end
+		else
+			for id, entry in pairs(data) do
+				if type(entry) == "table" and type(entry[1]) == "string" and id ~= "__meta" then
+					local value = entry[2]
+					if value == nil and entry[1] == "Dropdown" then
+						value = false
+					end
+					entries[id], kinds[id] = value, entry[1]
+				end
+			end
+		end
+		local toggles, applied, skipped = {}, 0, 0
+		Library.ApplyingConfig = true
+		for id, value in pairs(entries) do
 			local option = Options[id]
-			if option and option.SetValue and type(entry) == "table" and option.Type == entry[1] then
-				local value = entry[2]
-				if option.Type == "ColorPicker" and type(value) == "table" then
-					value = Color3.new(value[1], value[2], value[3])
-				end
-				if option.Type == "Toggle" then
-					toggles[option] = value == true
+			if option and option.SetValue and saves(id) then
+				if (kinds[id] ~= nil and kinds[id] ~= option.Type) or not fits(option, value) then
+					skipped += 1
+				elseif option.Type == "Toggle" then
+					toggles[id] = value
 				else
+					if option.Type == "ColorPicker" then
+						value = Color3.new(tonumber(value[1]) or 0, tonumber(value[2]) or 0, tonumber(value[3]) or 0)
+					elseif option.Type == "Dropdown" and not option.Multi and value == false then
+						value = nil
+					end
 					pcall(option.SetValue, option, value)
+					applied += 1
 				end
 			end
 		end
-		for option, value in pairs(toggles) do
-			if option.Value ~= value then
-				pcall(option.SetValue, option, value)
-			end
+		Library.ApplyingConfig = nil
+		for id, value in pairs(toggles) do
+			pcall(Options[id].SetValue, Options[id], value)
+			applied += 1
 		end
 		Library.ActiveConfig = name
-		return true
+		return true, applied, skipped
 	end
 	function Library:ListConfigs()
-		local out = {}
-		pcall(function()
-			ensureDir()
-			for _, path in ipairs(listfiles(dir())) do
-				local name = tostring(path):match("([^/\\]+)%.json$")
-				if name then
-					table.insert(out, name)
-				end
-			end
+		if not hasFiles() then
+			return {}
+		end
+		migrate()
+		local ok, files = pcall(function()
+			return isfolder(dir()) and listfiles(dir()) or {}
 		end)
-		table.sort(out)
-		return out
+		if not ok or type(files) ~= "table" then
+			return {}
+		end
+		local names = {}
+		for _, path in ipairs(files) do
+			local name = type(path) == "string" and path:match("([^/\\]+)%.json$")
+			if name then
+				table.insert(names, name)
+			end
+		end
+		table.sort(names)
+		return names
 	end
 	function Library:DeleteConfig(name)
-		return pcall(delfile, dir() .. "/" .. clean(name) .. ".json")
-	end
-	local function autoloadFile()
-		local player = game:GetService("Players").LocalPlayer
-		return Library.Folder .. "/autoload_" .. tostring(player and player.UserId or 0) .. ".txt"
+		if not hasFiles() or type(delfile) ~= "function" then
+			return false, "Your executor can't delete files."
+		end
+		name = clean(name)
+		local path = pathOf(name)
+		if name == "" or not exists(path) then
+			return false, "Config not found."
+		end
+		local wasAutoload = Library:GetAutoload() == name
+		local ok, err = pcall(delfile, path)
+		if not ok then
+			return false, tostring(err)
+		end
+		if wasAutoload then
+			Library:SetAutoload("")
+		end
+		if Library.ActiveConfig == name then
+			Library.ActiveConfig = nil
+		end
+		refresh()
+		return true
 	end
 	function Library:SetAutoload(name)
-		ensureDir()
-		pcall(writefile, autoloadFile(), clean(name))
+		if not hasFiles() then
+			return false
+		end
+		local ok = pcall(function()
+			U.ensureFolder(Library.Folder .. "/accounts")
+			writefile(autoloadPath(), (name == nil or name == "") and "" or clean(name))
+		end)
+		return ok
 	end
 	function Library:GetAutoload()
-		local name = ""
-		pcall(function()
-			if isfile(autoloadFile()) then
-				name = readfile(autoloadFile())
-			end
+		if not hasFiles() then
+			return ""
+		end
+		migrate()
+		local ok, name = pcall(function()
+			return exists(autoloadPath()) and readfile(autoloadPath()) or nil
 		end)
-		return name
+		if not ok or type(name) ~= "string" then
+			return ""
+		end
+		name = name:gsub("[\r\n]", "")
+		local trimmed = name:gsub("^%s+", ""):gsub("%s+$", "")
+		for _, candidate in ipairs({ name, trimmed }) do
+			if candidate ~= "" and exists(pathOf(candidate)) then
+				return candidate
+			end
+		end
+		return ""
 	end
 	function Library:LoadAutoload()
 		local name = Library:GetAutoload()
-		if name ~= "" then
-			return Library:LoadConfig(name)
+		if name == "" then
+			return false
 		end
-		return false
+		local ok, result, skipped = Library:LoadConfig(name)
+		if ok then
+			local note = type(skipped) == "number" and skipped > 0 and (" " .. skipped .. " settings didn't fit and were skipped.") or ""
+			Library:Notify("Vesper", "Auto loaded config \"" .. name .. "\"." .. note, 5)
+		elseif result == "Config not found." then
+			Library:SetAutoload("")
+			Library:Notify("Vesper", "Autoload config \"" .. name .. "\" is gone, so autoload was turned off.", 6)
+		else
+			Library:Notify("Vesper", "Failed to load autoload config \"" .. name .. "\": " .. tostring(result), 6)
+		end
+		return ok
 	end
 
 	local function menuPath()
@@ -443,8 +633,8 @@ function U.buildSettings(Window)
 		local saveButton = iconButton(card, "save", -36)
 		local trashButton, trashGlyph = iconButton(card, "trash-2", -7)
 		U.connect(card.MouseButton1Click, function()
-			local ok = Library:LoadConfig(name)
-			Library:Notify("Configs", ok and ("Loaded " .. name .. ".") or ("Couldn't load " .. name .. "."), 3)
+			local ok, why = Library:LoadConfig(name)
+			Library:Notify("Configs", ok and ("Loaded " .. name .. ".") or ("Couldn't load " .. name .. ": " .. tostring(why)), 4)
 			refreshList()
 		end)
 		U.connect(starButton.MouseButton1Click, function()
