@@ -701,7 +701,7 @@ do
 			local newKey = U.keyOf(value)
 			self.Key = newKey
 			self.Value = newKey and newKey.Name or "None"
-			if table.find(MODES, mode) then
+			if table.find(MODES, mode) and not self.Press then
 				self.Mode = mode
 			end
 			if self.Refresh then
@@ -714,6 +714,9 @@ do
 			self:fire()
 		end
 		function option:CycleMode()
+			if self.Press then
+				return
+			end
 			self.Mode = MODES[(table.find(MODES, self.Mode) or 1) % #MODES + 1]
 			if self.Mode == "Always" then
 				host.set(true)
@@ -2159,6 +2162,7 @@ function Box:AddToggle(id, opts)
 	local name = tostring(opts.Text or id or "Toggle")
 	local row = self:_row(38, name)
 	local option = U.option(id, "Toggle", opts.Default == true)
+	option.Text = name
 	local button = U.new("TextButton", {
 		Name = "Hit",
 		AutoButtonColor = false,
@@ -2377,6 +2381,7 @@ function Box:AddSlider(id, opts)
 		return tonumber(string.format("%." .. rounding .. "f", value))
 	end
 	local option = U.option(id, "Slider", snap(opts.Default or min))
+	option.Text = name
 	option.Min, option.Max = min, max
 	local row = self:_row(54, name)
 	local label = U.text({
@@ -2531,6 +2536,7 @@ function Box:AddDropdown(id, opts)
 	local name = tostring(opts.Text or id or "Dropdown")
 	local multi = opts.Multi == true
 	local option = U.option(id, "Dropdown", nil)
+	option.Text = name
 	option.Multi = multi
 	option.Values = opts.Values or {}
 	if multi then
@@ -2924,6 +2930,7 @@ function Box:AddInput(id, opts)
 	opts = opts or {}
 	local name = tostring(opts.Text or id or "Input")
 	local option = U.option(id, "Input", tostring(opts.Default or ""))
+	option.Text = name
 	local row = self:_row(44, name, false, true)
 	local holder, stroke = U.field(row, 4, 36)
 	local labelWidth = math.min(U.textWidth(name, 14, U.Font.Medium), 150)
@@ -3308,7 +3315,7 @@ do
 		end
 		duration = tonumber(duration) or 4
 		title, text = tostring(title or Library.Name), tostring(text or "")
-		pcall(function()
+		task.spawn(pcall, function()
 			local list = ensureNotify()
 			order += 1
 			local textHeight = 0
@@ -4237,7 +4244,7 @@ do
 				end
 			end
 		end
-		local toggles, applied, skipped = {}, 0, 0
+		local toggles, binds, applied, skipped = {}, {}, 0, 0
 		Library.ApplyingConfig = true
 		for id, value in pairs(entries) do
 			local option = Options[id]
@@ -4246,6 +4253,8 @@ do
 					skipped += 1
 				elseif option.Type == "Toggle" then
 					toggles[id] = value
+				elseif option.Type == "KeyPicker" then
+					binds[id] = value
 				else
 					if option.Type == "ColorPicker" then
 						value = Color3.new(tonumber(value[1]) or 0, tonumber(value[2]) or 0, tonumber(value[3]) or 0)
@@ -4258,9 +4267,11 @@ do
 			end
 		end
 		Library.ApplyingConfig = nil
-		for id, value in pairs(toggles) do
-			pcall(Options[id].SetValue, Options[id], value)
-			applied += 1
+		for _, late in ipairs({ toggles, binds }) do
+			for id, value in pairs(late) do
+				pcall(Options[id].SetValue, Options[id], value)
+				applied += 1
+			end
 		end
 		Library.ActiveConfig = name
 		return true, applied, skipped
@@ -4348,6 +4359,7 @@ do
 		if ok then
 			local note = type(skipped) == "number" and skipped > 0 and (" " .. skipped .. " settings didn't fit and were skipped.") or ""
 			Library:Notify("Vesper", "Auto loaded config \"" .. name .. "\"." .. note, 5)
+			refresh()
 		elseif result == "Config not found." then
 			Library:SetAutoload("")
 			Library:Notify("Vesper", "Autoload config \"" .. name .. "\" is gone, so autoload was turned off.", 6)

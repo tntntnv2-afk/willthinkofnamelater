@@ -255,6 +255,7 @@ function Box:AddToggle(id, opts)
 	local name = tostring(opts.Text or id or "Toggle")
 	local row = self:_row(38, name)
 	local option = U.option(id, "Toggle", opts.Default == true)
+	option.Text = name
 	local button = U.new("TextButton", {
 		Name = "Hit",
 		AutoButtonColor = false,
@@ -473,6 +474,7 @@ function Box:AddSlider(id, opts)
 		return tonumber(string.format("%." .. rounding .. "f", value))
 	end
 	local option = U.option(id, "Slider", snap(opts.Default or min))
+	option.Text = name
 	option.Min, option.Max = min, max
 	local row = self:_row(54, name)
 	local label = U.text({
@@ -627,6 +629,7 @@ function Box:AddDropdown(id, opts)
 	local name = tostring(opts.Text or id or "Dropdown")
 	local multi = opts.Multi == true
 	local option = U.option(id, "Dropdown", nil)
+	option.Text = name
 	option.Multi = multi
 	option.Values = opts.Values or {}
 	if multi then
@@ -1020,6 +1023,7 @@ function Box:AddInput(id, opts)
 	opts = opts or {}
 	local name = tostring(opts.Text or id or "Input")
 	local option = U.option(id, "Input", tostring(opts.Default or ""))
+	option.Text = name
 	local row = self:_row(44, name, false, true)
 	local holder, stroke = U.field(row, 4, 36)
 	local labelWidth = math.min(U.textWidth(name, 14, U.Font.Medium), 150)

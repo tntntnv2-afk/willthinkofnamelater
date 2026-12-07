@@ -27,7 +27,7 @@ do
 		end
 		duration = tonumber(duration) or 4
 		title, text = tostring(title or Library.Name), tostring(text or "")
-		pcall(function()
+		task.spawn(pcall, function()
 			local list = ensureNotify()
 			order += 1
 			local textHeight = 0

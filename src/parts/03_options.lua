@@ -52,7 +52,7 @@ do
 			local newKey = U.keyOf(value)
 			self.Key = newKey
 			self.Value = newKey and newKey.Name or "None"
-			if table.find(MODES, mode) then
+			if table.find(MODES, mode) and not self.Press then
 				self.Mode = mode
 			end
 			if self.Refresh then
@@ -65,6 +65,9 @@ do
 			self:fire()
 		end
 		function option:CycleMode()
+			if self.Press then
+				return
+			end
 			self.Mode = MODES[(table.find(MODES, self.Mode) or 1) % #MODES + 1]
 			if self.Mode == "Always" then
 				host.set(true)

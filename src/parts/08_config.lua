@@ -269,7 +269,7 @@ do
 				end
 			end
 		end
-		local toggles, applied, skipped = {}, 0, 0
+		local toggles, binds, applied, skipped = {}, {}, 0, 0
 		Library.ApplyingConfig = true
 		for id, value in pairs(entries) do
 			local option = Options[id]
@@ -278,6 +278,8 @@ do
 					skipped += 1
 				elseif option.Type == "Toggle" then
 					toggles[id] = value
+				elseif option.Type == "KeyPicker" then
+					binds[id] = value
 				else
 					if option.Type == "ColorPicker" then
 						value = Color3.new(tonumber(value[1]) or 0, tonumber(value[2]) or 0, tonumber(value[3]) or 0)
@@ -290,9 +292,11 @@ do
 			end
 		end
 		Library.ApplyingConfig = nil
-		for id, value in pairs(toggles) do
-			pcall(Options[id].SetValue, Options[id], value)
-			applied += 1
+		for _, late in ipairs({ toggles, binds }) do
+			for id, value in pairs(late) do
+				pcall(Options[id].SetValue, Options[id], value)
+				applied += 1
+			end
 		end
 		Library.ActiveConfig = name
 		return true, applied, skipped
@@ -380,6 +384,7 @@ do
 		if ok then
 			local note = type(skipped) == "number" and skipped > 0 and (" " .. skipped .. " settings didn't fit and were skipped.") or ""
 			Library:Notify("Vesper", "Auto loaded config \"" .. name .. "\"." .. note, 5)
+			refresh()
 		elseif result == "Config not found." then
 			Library:SetAutoload("")
 			Library:Notify("Vesper", "Autoload config \"" .. name .. "\" is gone, so autoload was turned off.", 6)
