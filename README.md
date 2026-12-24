@@ -67,6 +67,8 @@ Library.Esp:Mark("chest", { position = position, title = "Chest", color = color,
 Library.Esp:Unmark("chest")
 ```
 
+The box is fitted to the visible body. Without `root`, pass `cframe` and `size` instead.
+
 `AddStylePage` adds the Style page: preview, presets, what to show, font, box, health bar, tracers, glow, arrows. The style is saved in `Vesper/style.json` and shared by every script that uses this library.
 
 ## Library

@@ -4367,21 +4367,115 @@ do
 		end
 		return alpha
 	end
-	local function boundsOf(model, root)
-		local cached = sizes[model]
-		if cached and os.clock() - cached.at < 2 then
-			return cached.size, cached.offset
+	local LIMBS = {}
+	for name in string.gmatch("Head,Torso,Left Arm,Right Arm,Left Leg,Right Leg,UpperTorso,LowerTorso,LeftUpperArm,LeftLowerArm,LeftHand,RightUpperArm,RightLowerArm,RightHand,LeftUpperLeg,LeftLowerLeg,LeftFoot,RightUpperLeg,RightLowerLeg,RightFoot", "[^,]+") do
+		LIMBS[name] = true
+	end
+	local HELD = { "sword", "nodachi", "katana", "axe", "blade", "club", "mace", "hammer", "halberd", "scythe", "spear", "staff", "shield", "buckler",
+		"sheath", "whip", "cape", "weapon", "hitbox", "hurtbox" }
+	local function isHeld(name)
+		name = string.lower(name)
+		for _, word in ipairs(HELD) do
+			if string.find(name, word, 1, true) then
+				return true
+			end
 		end
-		local ok, frame, size = pcall(model.GetBoundingBox, model)
-		local offset = CFrame.new()
-		if ok and typeof(frame) == "CFrame" and typeof(size) == "Vector3" then
-			offset = CFrame.new(root.CFrame:PointToObjectSpace(frame.Position))
-		else
-			size = Vector3.new(3, 5.5, 2)
+		return string.find(name, "^bow[_%d]") ~= nil or name == "bow"
+	end
+	local function measure(root, list)
+		local frame, low, high = root.CFrame, nil, nil
+		for _, piece in ipairs(list) do
+			local at, half = frame:ToObjectSpace(piece.CFrame), piece.Size / 2
+			local right, up, look = at.RightVector, at.UpVector, at.LookVector
+			local reach = Vector3.new(
+				math.abs(right.X) * half.X + math.abs(up.X) * half.Y + math.abs(look.X) * half.Z,
+				math.abs(right.Y) * half.X + math.abs(up.Y) * half.Y + math.abs(look.Y) * half.Z,
+				math.abs(right.Z) * half.X + math.abs(up.Z) * half.Y + math.abs(look.Z) * half.Z)
+			local from, to = at.Position - reach, at.Position + reach
+			low = low and Vector3.new(math.min(low.X, from.X), math.min(low.Y, from.Y), math.min(low.Z, from.Z)) or from
+			high = high and Vector3.new(math.max(high.X, to.X), math.max(high.Y, to.Y), math.max(high.Z, to.Z)) or to
 		end
-		size = Vector3.new(math.clamp(size.X, 1, 60), math.clamp(size.Y, 1.5, 60), math.clamp(size.Z, 1, 60))
-		sizes[model] = { size = size, offset = offset, at = os.clock() }
-		return size, offset
+		return high - low, CFrame.new((low + high) / 2)
+	end
+	local function bodyOf(model, root)
+		local cached, now = sizes[model], os.clock()
+		if cached and now < cached.stale then
+			return cached
+		end
+		local limbs, body, held = {}, {}, {}
+		for _, child in ipairs(model:GetChildren()) do
+			if LIMBS[child.Name] and child:IsA("BasePart") then
+				table.insert(limbs, child)
+			end
+		end
+		if #limbs < 4 then
+			limbs = {}
+			for _, piece in ipairs(model:GetDescendants()) do
+				if piece:IsA("BasePart") and piece.Transparency < 0.95 and piece.Name ~= "HumanoidRootPart" then
+					local owner = piece.Parent
+					if isHeld(piece.Name) or (owner ~= model and owner and (owner:IsA("Accessory") or owner:IsA("Tool"))) then
+						table.insert(held, piece)
+					else
+						table.insert(body, piece)
+					end
+				end
+			end
+			limbs = #body > 0 and body or held
+			if #limbs > 48 then
+				local volume = {}
+				for _, piece in ipairs(limbs) do
+					volume[piece] = piece.Size.Magnitude
+				end
+				table.sort(limbs, function(a, b)
+					return volume[a] > volume[b]
+				end)
+				for index = #limbs, 49, -1 do
+					limbs[index] = nil
+				end
+			end
+		end
+		cached = { list = limbs, stale = now + 0.4 + math.random() * 0.2 }
+		if #limbs > 0 and root then
+			cached.size, cached.offset = measure(root, limbs)
+		end
+		sizes[model] = cached
+		return cached
+	end
+	local function fitParts(list)
+		local view, frame = Camera.ViewportSize, Camera.CFrame
+		local eye, right, up, look = frame.Position, frame.RightVector, frame.UpVector, frame.LookVector
+		local scale = view.Y / 2 / math.tan(math.rad(Camera.FieldOfView) / 2)
+		local left, top, wide, tall = math.huge, math.huge, -math.huge, -math.huge
+		for _, piece in ipairs(list) do
+			local at, half = piece.CFrame, piece.Size / 2
+			local from = at.Position - eye
+			local depth = from:Dot(look)
+			if depth > 0.5 then
+				local x, y, z = at.RightVector, at.UpVector, at.LookVector
+				local across = math.abs(x:Dot(right)) * half.X + math.abs(y:Dot(right)) * half.Y + math.abs(z:Dot(right)) * half.Z
+				local down = math.abs(x:Dot(up)) * half.X + math.abs(y:Dot(up)) * half.Y + math.abs(z:Dot(up)) * half.Z
+				local zoom = scale / depth
+				local px, py = view.X / 2 + from:Dot(right) * zoom, view.Y / 2 - from:Dot(up) * zoom
+				left, wide = math.min(left, px - across * zoom), math.max(wide, px + across * zoom)
+				top, tall = math.min(top, py - down * zoom), math.max(tall, py + down * zoom)
+			end
+		end
+		return left, top, wide, tall
+	end
+	local function fitBox(frame, size)
+		local left, top, right, bottom = math.huge, math.huge, -math.huge, -math.huge
+		for x = -0.5, 0.5 do
+			for y = -0.5, 0.5 do
+				for z = -0.5, 0.5 do
+					local spot = Camera:WorldToViewportPoint((frame * CFrame.new(size.X * x, size.Y * y, size.Z * z)).Position)
+					if spot.Z > 0.5 then
+						left, right = math.min(left, spot.X), math.max(right, spot.X)
+						top, bottom = math.min(top, spot.Y), math.max(bottom, spot.Y)
+					end
+				end
+			end
+		end
+		return left, top, right, bottom
 	end
 
 	local function arrow(entry, screen, colour, alpha)
@@ -4471,25 +4565,40 @@ do
 			return
 		end
 		local entry = begin(key)
-		local root = item.root
-		local size, offset = boundsOf(item.model, root)
-		local pivot = root.CFrame * offset
+		local model = item.model
+		local root = item.root or (model and (model:FindFirstChild("HumanoidRootPart") or model.PrimaryPart))
+		local body = model and bodyOf(model, root) or nil
+		local size, pivot = item.size, item.cframe
+		if body and body.size and root then
+			size, pivot = body.size, root.CFrame * body.offset
+		elseif not (size and pivot) then
+			if not root then
+				return
+			end
+			size, pivot = Vector3.new(4, 5.5, 2), root.CFrame
+		end
 		local distance = item.distance or (origin and (pivot.Position - origin).Magnitude) or 0
 		local colour, alpha = colourOf(item), alphaOf(item, distance)
-		glow(entry, item.model, colour)
-		local top, onTop = Camera:WorldToViewportPoint(pivot.Position + Vector3.new(0, size.Y / 2, 0))
-		local bottom, onBottom = Camera:WorldToViewportPoint(pivot.Position - Vector3.new(0, size.Y / 2, 0))
-		if not (onTop or onBottom) or top.Z <= 0 then
+		if model then
+			glow(entry, model, colour)
+		end
+		local left, above, right, under
+		if body and #body.list > 0 then
+			left, above, right, under = fitParts(body.list)
+		else
+			left, above, right, under = fitBox(pivot, size)
+		end
+		local view = Camera.ViewportSize
+		if right <= left or right < 0 or left > view.X or under < 0 or above > view.Y then
 			if item.arrow and Style.arrows then
 				arrow(entry, Camera:WorldToViewportPoint(pivot.Position), colour, alpha)
 			end
 			return
 		end
 		local show = Style.show
-		local tall = math.max(bottom.Y - top.Y, 6)
-		local wide = math.max(tall * math.clamp(math.max(size.X, size.Z) / math.max(size.Y, 0.5), 0.4, 2.5), 6)
-		tall, wide = math.floor(tall), math.floor(wide)
-		local left, above = math.floor(top.X - wide / 2) + 0.5, math.floor(top.Y) + 0.5
+		left, above = math.floor(left) - 0.5, math.floor(above) - 0.5
+		local wide, tall = math.max(math.ceil(right - left), 4), math.max(math.ceil(under - above), 4)
+		local middle = math.floor(left + wide / 2)
 		if show.Box then
 			if Style.fill > 0 then
 				square(entry, "fill", left, above, wide, tall, colour, alpha * Style.fill / 100, true)
@@ -4506,7 +4615,7 @@ do
 			end
 		end
 		if show.Name and item.title and item.title ~= "" then
-			write(entry, "name", item.title, math.floor(top.X), above - Style.size - 4, Style.size, Style.ownText and Style.textColour or colour, alpha)
+			write(entry, "name", item.title, middle, above - Style.size - 4, Style.size, Style.ownText and Style.textColour or colour, alpha)
 		end
 		local below = above + tall + 3
 		if show["Health bar"] and item.health and item.maxHealth and item.maxHealth > 0 then
@@ -4517,7 +4626,7 @@ do
 				square(entry, "bar", x, above + tall - full, 3, full, healthColour(fraction), alpha, true)
 			else
 				local span = math.max(wide, 34)
-				local x = math.floor(top.X - span / 2) + 0.5
+				local x = math.floor(middle - span / 2) + 0.5
 				square(entry, "barBack", x - 1, below - 1, span + 2, 5, SHADOW, alpha * 0.8, true)
 				square(entry, "bar", x, below, math.max(span * fraction, 1), 3, healthColour(fraction), alpha, true)
 				below += 7
@@ -4525,10 +4634,10 @@ do
 		end
 		local details = detailsOf(item, distance)
 		if details ~= "" then
-			write(entry, "info", details, math.floor(top.X), below, math.max(Style.size - 2, 9), Style.infoColour, alpha)
+			write(entry, "info", details, middle, below, math.max(Style.size - 2, 9), Style.infoColour, alpha)
 		end
 		if show.Tracer then
-			tracer(entry, Vector2.new(top.X, above + tall), colour, alpha)
+			tracer(entry, Vector2.new(middle, above + tall), colour, alpha)
 		end
 	end
 
