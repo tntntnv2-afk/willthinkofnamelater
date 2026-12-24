@@ -1,3 +1,6 @@
+if not game:IsLoaded() then
+	game.Loaded:Wait()
+end
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
 local TweenService = game:GetService("TweenService")
@@ -33,24 +36,27 @@ local Library = {
 	Toggles = {},
 	Unloaded = false,
 	MenuKey = Enum.KeyCode.RightControl,
-	Scale = 0.85,
+	Scale = 1,
 	Theme = {
 		Background = Color3.fromHex("0a0a0a"),
-		Sidebar = Color3.fromHex("060606"),
-		Section = Color3.fromHex("101010"),
-		Element = Color3.fromHex("171716"),
-		ElementAlt = Color3.fromHex("121212"),
-		ElementHover = Color3.fromHex("20201f"),
-		Selected = Color3.fromHex("181817"),
-		Line = Color3.fromHex("1c1c1b"),
-		Border = Color3.fromHex("272726"),
-		BorderLight = Color3.fromHex("3b3a37"),
-		Text = Color3.fromHex("edeae2"),
-		SubText = Color3.fromHex("a8a59e"),
-		DimText = Color3.fromHex("6b6963"),
-		Accent = Color3.fromHex("edeae2"),
-		AccentDark = Color3.fromHex("2a2927"),
-		AccentSoft = Color3.fromHex("edeae2"),
+		Sidebar = Color3.fromHex("0a0a0a"),
+		Section = Color3.fromHex("0f0f0e"),
+		Head = Color3.fromHex("1a1918"),
+		HeadHover = Color3.fromHex("232220"),
+		Element = Color3.fromHex("191918"),
+		ElementAlt = Color3.fromHex("141413"),
+		ElementHover = Color3.fromHex("262523"),
+		Selected = Color3.fromHex("292825"),
+		Popup = Color3.fromHex("121211"),
+		Line = Color3.fromHex("1e1d1c"),
+		Border = Color3.fromHex("272624"),
+		BorderLight = Color3.fromHex("45423d"),
+		Text = Color3.fromHex("ece9e2"),
+		SubText = Color3.fromHex("aca89f"),
+		DimText = Color3.fromHex("7d7971"),
+		Accent = Color3.fromHex("ece9e2"),
+		AccentDark = Color3.fromHex("45433e"),
+		AccentSoft = Color3.fromHex("88857f"),
 		OnAccent = Color3.fromHex("0a0a0a"),
 		Good = Color3.fromHex("3ddc84"),
 		Warn = Color3.fromHex("ffbe5c"),
@@ -361,12 +367,17 @@ function Library:SetAccent(color)
 	if typeof(color) ~= "Color3" then
 		return
 	end
-	local h, s, v = color:ToHSV()
+	local function tint(base, amount)
+		return Color3.fromHex(base):Lerp(color, amount)
+	end
 	Library:SetTheme({
 		Accent = color,
-		AccentDark = Color3.fromHSV(h, s, v * 0.3),
-		AccentSoft = color,
-		OnAccent = (color.R * 0.299 + color.G * 0.587 + color.B * 0.114) > 0.55 and Color3.fromHex("0a0a0a") or Color3.fromHex("ffffff"),
+		AccentSoft = tint("0f0f0e", 0.55),
+		AccentDark = tint("0f0f0e", 0.24),
+		Head = tint("0f0f0e", 0.05),
+		HeadHover = tint("0f0f0e", 0.12),
+		Selected = tint("0f0f0e", 0.12),
+		OnAccent = (color.R * 0.299 + color.G * 0.587 + color.B * 0.114) > 0.6 and Color3.fromHex("0a0a0a") or Color3.fromHex("ffffff"),
 	})
 end
 

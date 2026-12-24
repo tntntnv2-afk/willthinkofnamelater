@@ -1,10 +1,14 @@
+function U.touched()
+end
+
 function U.option(id, kind, value)
-	local option = { Type = kind, Value = value, Id = id, _callbacks = {} }
+	local option = { Type = kind, Value = value, Default = value, Id = id, _callbacks = {} }
 	function option:OnChanged(fn)
 		table.insert(self._callbacks, fn)
 		pcall(fn, self.Value)
 	end
 	function option:fire()
+		U.touched(id)
 		for _, fn in ipairs(self._callbacks) do
 			task.spawn(pcall, fn, self.Value)
 		end
@@ -172,137 +176,5 @@ function U.drag(handle, onMove, onStart, onStop)
 				end
 			end
 		end)
-	end)
-end
-
-function U.hover(button, target, normalKey, hoverKey, property)
-	property = property or "BackgroundColor3"
-	U.connect(button.MouseEnter, function()
-		U.tween(target, { [property] = Theme[hoverKey] }, 0.12)
-	end)
-	U.connect(button.MouseLeave, function()
-		U.tween(target, { [property] = Theme[normalKey] }, 0.16)
-	end)
-end
-
-function U.ripple(button)
-	button.ClipsDescendants = true
-	U.connect(button.InputBegan, function(input)
-		if not U.pointer(input) then
-			return
-		end
-		local origin = button.AbsolutePosition
-		local scale = math.max(Library.Scale, 0.01)
-		local reach = math.max(button.AbsoluteSize.X, button.AbsoluteSize.Y) * 2 / scale
-		local wave = U.new("Frame", {
-			Name = "Wave",
-			BorderSizePixel = 0,
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromOffset((input.Position.X - origin.X) / scale, (input.Position.Y - origin.Y) / scale),
-			Size = UDim2.fromOffset(0, 0),
-			BackgroundColor3 = Theme.Accent,
-			BackgroundTransparency = 0.7,
-			ZIndex = button.ZIndex + 1,
-			Parent = button,
-		}, { U.new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
-		local grow = TweenService:Create(wave, TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-			{ Size = UDim2.fromOffset(reach, reach), BackgroundTransparency = 1 })
-		grow.Completed:Connect(function()
-			wave:Destroy()
-		end)
-		grow:Play()
-	end)
-end
-
-function U.press(button, amount)
-	local scale = U.new("UIScale", { Scale = 1, Parent = button })
-	U.connect(button.InputBegan, function(input)
-		if U.pointer(input) then
-			U.play(scale, { Scale = amount or 0.97 }, U.Ease.Fast)
-		end
-	end)
-	U.connect(button.InputEnded, function(input)
-		if U.pointer(input) then
-			U.play(scale, { Scale = 1 }, U.Ease.Spring)
-		end
-	end)
-	U.connect(button.MouseLeave, function()
-		if scale.Scale ~= 1 then
-			U.play(scale, { Scale = 1 }, U.Ease.Base)
-		end
-	end)
-	return scale
-end
-
-function U.sweep(parent, inset)
-	local line = U.new("Frame", {
-		Name = "Sweep",
-		BorderSizePixel = 0,
-		Position = UDim2.fromOffset(inset or 14, 0),
-		Size = UDim2.new(1, -(inset or 14) * 2, 0, 1),
-		ZIndex = (parent.ZIndex or 1) + 2,
-		Theme = { BackgroundColor3 = "Accent" },
-		Parent = parent,
-	})
-	local glow = U.new("UIGradient", {
-		Offset = Vector2.new(-0.6, 0),
-		Transparency = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0.15), NumberSequenceKeypoint.new(1, 1),
-		}),
-		Parent = line,
-	})
-	local loop = TweenService:Create(glow, TweenInfo.new(2.8, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Offset = Vector2.new(0.6, 0) })
-	loop:Play()
-	table.insert(U.loops, loop)
-	return line
-end
-
-function U.shade(parent, top, bottom, rotation)
-	return U.new("UIGradient", {
-		Rotation = rotation or 90,
-		Color = ColorSequence.new(top or Color3.new(1, 1, 1), bottom or Color3.fromRGB(215, 213, 207)),
-		Parent = parent,
-	})
-end
-
-local GLYPHS = "ABCDEFGHJKLMNPQRSTUVWXYZ0123456789#%&/<>"
-local scrambling = setmetatable({}, { __mode = "k" })
-function U.scramble(label, text)
-	text = tostring(text or "")
-	if label.Text == text and not scrambling[label] then
-		return
-	end
-	local token = {}
-	scrambling[label] = token
-	local length = #text
-	if length == 0 or length > 40 then
-		label.Text = text
-		scrambling[label] = nil
-		return
-	end
-	task.spawn(function()
-		local steps = math.min(length + 4, 14)
-		for step = 1, steps do
-			if scrambling[label] ~= token or Library.Unloaded then
-				return
-			end
-			local shown = math.floor(length * step / steps)
-			local out = table.create(length)
-			for index = 1, length do
-				local char = string.sub(text, index, index)
-				if index <= shown or char == " " then
-					out[index] = char
-				else
-					local pick = math.random(1, #GLYPHS)
-					out[index] = string.sub(GLYPHS, pick, pick)
-				end
-			end
-			label.Text = table.concat(out)
-			task.wait(0.022)
-		end
-		if scrambling[label] == token then
-			label.Text = text
-			scrambling[label] = nil
-		end
 	end)
 end

@@ -1,5 +1,23 @@
 do
 	local Assets, cache, loading = {}, {}, {}
+	local LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+	local function decode(text)
+		local value, bits, bytes = 0, 0, {}
+		for index = 1, #text do
+			local found = string.find(LETTERS, string.sub(text, index, index), 1, true)
+			if found then
+				value = value * 64 + found - 1
+				bits += 6
+				if bits >= 8 then
+					bits -= 8
+					local part = 2 ^ bits
+					table.insert(bytes, string.char(value // part))
+					value %= part
+				end
+			end
+		end
+		return table.concat(bytes)
+	end
 	local function isImage(data)
 		if type(data) ~= "string" or #data < 8 then
 			return false
@@ -33,14 +51,14 @@ do
 			if spec.File then
 				return isfile(spec.File) and getAsset(spec.File) or nil
 			end
-			local source = spec.Path or spec.Url or name
+			local source = spec.Name or spec.Path or spec.Url or name
 			local extension = source:match("%.(%w+)$") or "png"
-			local base = source:match("([^/]+)%.%w+$") or name
+			local base = source:match("([^/]+)%.%w+$") or spec.Name or name
 			local folder = "Vesper/assets"
 			local file = string.format("%s/%s_v%s.%s", folder, base, tostring(spec.Version or 1), extension)
 			local cached = isfile(file) and readfile(file) or ""
 			if not isImage(cached) then
-				local data = game:HttpGet(spec.Url or (Library.Repo .. spec.Path))
+				local data = spec.Data and decode(spec.Data) or game:HttpGet(spec.Url or (Library.Repo .. spec.Path))
 				if not isImage(data) then
 					return nil
 				end
@@ -58,9 +76,7 @@ do
 		return cache[name] or nil
 	end
 	Library:DefineAsset("Icons", { Path = "assets/icons.png", Version = 1 })
-	Library:DefineAsset("Logo", { Path = "assets/logo.png", Version = 2 })
-	Library:DefineAsset("MarkV", { Path = "assets/mark_v.png", Version = 1 })
-	Library:DefineAsset("MarkStar", { Path = "assets/mark_star.png", Version = 1 })
+	Library:DefineAsset("Logo", { Name = "logo_mark", Version = 3, Data = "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" })
 
 	local ICON_NAMES = { "sprout", "sword", "swords", "crosshair", "map-pin", "layout-grid", "settings", "star", "search", "x", "minus", "chevron-down", "chevron-right", "chevron-up", "chevron-left", "check", "eye", "eye-off", "user", "users", "zap", "shield", "target", "flame", "skull", "coins", "clock", "trophy", "package", "gem", "heart", "bell", "info", "triangle-alert", "lock", "lock-open", "refresh-cw", "play", "pause", "square", "plus", "copy", "trash-2", "folder", "save", "download", "upload", "palette", "monitor", "keyboard", "mouse-pointer-2", "wand-sparkles", "bot", "ghost", "footprints", "wind", "axe", "hammer", "compass", "globe", "server", "wifi", "activity", "chart-column", "list", "sliders-horizontal", "toggle-right", "sparkles", "moon", "sun", "droplet", "fish", "tree-pine", "mountain", "cloud", "store", "shopping-cart", "gift", "crown", "medal", "book-open", "scroll-text", "message-square", "link", "external-link", "log-out", "power", "rotate-ccw", "maximize-2", "minimize-2", "grip-vertical", "menu", "filter", "house", "circle-help", "circle-check", "circle-x", "flag", "bomb", "rocket", "pickaxe", "backpack", "dices", "sparkle", "shirt", "car", "plane", "anchor", "bug", "code", "terminal", "command", "fingerprint", "radar", "scan", "locate", "navigation", "route", "timer", "hourglass", "calendar", "award", "badge-check", "box", "boxes", "shuffle", "repeat", "infinity", "skip-forward", "fast-forward", "mic", "volume-2", "volume-x", "image", "camera", "video", "music", "gamepad-2", "joystick", "layout-dashboard", "wrench", "circle", "pin", "pin-off", "folder-open", "settings-2", "chevrons-up-down", "moon-star", "mouse-pointer-click", "type", "hash", "text-cursor-input", "circle-dot", "grip-horizontal", "panel-left", "bolt", "layers", "badge-info", "circle-alert", "undo-2", "pencil", "check-check", "globe-lock", "gauge", "signal" }
 	local ICON_INDEX = {}
@@ -120,153 +136,44 @@ do
 	function Library:Icon(parent, name, size, props)
 		return U.icon(parent, name, size, props)
 	end
-	local STAR_Y, STAR_SIZE = 58 / 256, 96 / 256
-	local function markImage(holder, name, asset, props)
-		props.Name = name
-		props.BackgroundTransparency = 1
-		props.ScaleType = Enum.ScaleType.Fit
-		props.Image = Library.MarkImages and Library.MarkImages[asset] or ""
-		props.ZIndex = props.ZIndex or holder.ZIndex
-		props.Parent = holder
-		local image = U.new("ImageLabel", props)
-		if image.Image == "" then
-			task.spawn(function()
-				local id = Library:GetAsset(asset)
-				if id then
-					Library.MarkImages = Library.MarkImages or {}
-					Library.MarkImages[asset] = id
-					if image.Parent then
-						image.Image = id
-					end
-				end
-			end)
-		end
-		return image
+	function U.starfield()
+		return function() end
 	end
-	function U.star(parent, size, props)
-		props = props or {}
-		props.Size = UDim2.fromOffset(size, size)
-		props.AnchorPoint = props.AnchorPoint or Vector2.new(0.5, 0.5)
-		props.Rotation = props.Rotation or 0
-		return markImage(parent, "Sparkle", "MarkStar", props)
-	end
-	function U.starfield(parent, count, life, active, look)
-		look = look or {}
-		local alive = true
-		local function spawn()
-			local size = math.random(4, 9)
-			local star = U.star(parent, size, {
-				Position = UDim2.fromScale(0.06 + math.random() * 0.9, 0.12 + math.random() * 0.76),
-				ImageTransparency = 1,
-				Rotation = math.random(0, 89),
-				ZIndex = parent.ZIndex,
-			})
-			local glow = (look.Glow or 0.45) + math.random() * 0.35
-			local rise = (look.Rise or 0.5) + math.random() * (look.Rise or 0.5) * 1.2
-			U.tween(star, { ImageTransparency = glow, Rotation = star.Rotation + 45 }, rise, Enum.EasingStyle.Sine, Enum.EasingDirection.Out)
-			task.delay(rise, function()
-				if star.Parent then
-					U.tween(star, { ImageTransparency = 1, Rotation = star.Rotation + 45 }, rise, Enum.EasingStyle.Sine, Enum.EasingDirection.In)
-					task.wait(rise + 0.05)
-					star:Destroy()
-				end
-			end)
-		end
-		task.spawn(function()
-			local stopAt = life and (os.clock() + life) or math.huge
-			for _ = 1, math.max(1, math.floor(count / 2)) do
-				spawn()
-			end
-			while alive and parent.Parent and not Library.Unloaded and os.clock() < stopAt do
-				task.wait(0.18 + math.random() * 0.3)
-				if alive and parent.Parent and Library.LogoMotion ~= false and (not active or active()) then
-					local shown = 0
-					for _, child in ipairs(parent:GetChildren()) do
-						if child.Name == "Sparkle" then
-							shown += 1
-						end
-					end
-					for _ = 1, math.min(look.Burst or 1, count - shown) do
-						spawn()
-					end
-				end
-			end
-		end)
-		return function()
-			alive = false
-		end
-	end
-	function Library:Starfield(parent, count, active, look)
-		return U.starfield(parent, tonumber(count) or 8, nil, active, look)
-	end
-	function Library:Logo(parent, size, props)
-		return U.logo(parent, size or 18, props)
+	function Library:Starfield()
+		return function() end
 	end
 	function U.logo(parent, size, props)
 		props = props or {}
-		local holder = U.new("Frame", {
+		local image = U.new("ImageLabel", {
 			Name = "Logo",
 			BackgroundTransparency = 1,
+			Image = "",
+			ScaleType = Enum.ScaleType.Fit,
 			Size = UDim2.fromOffset(size, size),
 			Position = props.Position or UDim2.new(),
 			AnchorPoint = props.AnchorPoint or Vector2.new(0, 0),
 			LayoutOrder = props.LayoutOrder or 0,
 			ZIndex = props.ZIndex or 1,
+			Theme = { ImageColor3 = "Text" },
 			Parent = parent,
 		})
-		local body = markImage(holder, "V", "MarkV", { Size = UDim2.fromScale(1, 1) })
-		local star = markImage(holder, "Star", "MarkStar", {
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromScale(0.5, STAR_Y),
-			Size = UDim2.fromScale(STAR_SIZE, STAR_SIZE),
-		})
-		local starScale = U.new("UIScale", { Scale = 1, Parent = star })
-		local api = { Holder = holder, V = body, Star = star }
+		task.spawn(function()
+			local id = Library:GetAsset("Logo")
+			if id and image.Parent then
+				image.Image = id
+			end
+		end)
+		local api = { Holder = image, V = image, Star = image }
 		function api:Fade(transparency, info)
-			U.play(body, { ImageTransparency = transparency }, info)
-			U.play(star, { ImageTransparency = transparency }, info)
+			U.play(image, { ImageTransparency = transparency }, info)
 		end
 		function api:Twinkle()
-			if not star.Parent then
-				return
-			end
-			star.Rotation = 0
-			U.tween(star, { Rotation = 90 }, 0.9, Enum.EasingStyle.Quart, Enum.EasingDirection.InOut)
-			U.tween(starScale, { Scale = 1.45 }, 0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
-			task.delay(0.3, function()
-				if star.Parent then
-					U.tween(starScale, { Scale = 1 }, 0.6, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-				end
-			end)
 		end
 		function api:Enter()
-			body.ImageTransparency = 1
-			body.Position = UDim2.fromScale(0, 0.12)
-			star.ImageTransparency = 1
-			star.Position = UDim2.fromScale(0.5, STAR_Y - 0.6)
-			star.Rotation = -180
-			starScale.Scale = 0.4
-			U.tween(body, { ImageTransparency = 0, Position = UDim2.new() }, 0.45, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
-			task.delay(0.18, function()
-				if not star.Parent then
-					return
-				end
-				U.tween(star, { ImageTransparency = 0, Position = UDim2.fromScale(0.5, STAR_Y), Rotation = 0 }, 0.55,
-					Enum.EasingStyle.Back, Enum.EasingDirection.Out)
-				U.tween(starScale, { Scale = 1 }, 0.55, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
-			end)
 		end
-		if props.Animate ~= false then
-			task.spawn(function()
-				task.wait(props.Delay or (1.2 + math.random() * 1.5))
-				while holder.Parent and not Library.Unloaded do
-					if Library.LogoMotion ~= false and star.ImageTransparency < 0.5 then
-						api:Twinkle()
-					end
-					task.wait(3.6 + math.random() * 1.8)
-				end
-			end)
-		end
-		return holder, api
+		return image, api
+	end
+	function Library:Logo(parent, size, props)
+		return U.logo(parent, size or 18, props)
 	end
 end

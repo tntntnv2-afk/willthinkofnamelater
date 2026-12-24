@@ -1,7 +1,8 @@
 local Box = {}
 Box.__index = Box
+local ROW, INDENT, SPLIT = 22, 16, 0.6
 
-function U.section(sub, column, title, iconName)
+function U.section(sub, column, title, _)
 	title = tostring(title or "")
 	local card = U.new("Frame", {
 		Name = title,
@@ -12,104 +13,114 @@ function U.section(sub, column, title, iconName)
 		ZIndex = 3,
 		Theme = { BackgroundColor3 = "Section" },
 		Parent = column,
-	}, { U.corner(11), U.stroke("Border"), U.list(0) })
-	U.shade(card, Color3.new(1, 1, 1), Color3.fromRGB(224, 222, 216))
+	}, { U.corner(3), U.stroke("Border"), U.list(0) })
 	local head = U.new("TextButton", {
 		Name = "Head",
 		AutoButtonColor = false,
 		Text = "",
-		BackgroundTransparency = 1,
-		Size = UDim2.new(1, 0, 0, 40),
+		BorderSizePixel = 0,
+		Size = UDim2.new(1, 0, 0, 24),
 		LayoutOrder = 1,
 		ZIndex = 4,
+		Theme = { BackgroundColor3 = "Head" },
 		Parent = card,
-	})
-	local hasIcon = Library:HasIcon(iconName)
-	if hasIcon then
-		U.icon(head, iconName, 15, { Position = UDim2.new(0, 14, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5), ZIndex = 5,
-			Theme = { ImageColor3 = "Accent" } })
-	end
+	}, { U.corner(3) })
+	local fold = U.icon(head, "chevron-down", 13, { Position = UDim2.new(0, 7, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5), ZIndex = 5,
+		Theme = { ImageColor3 = "Text" } })
 	local titleLabel = U.text({
 		Name = "Title",
 		Text = title,
 		TextSize = 14,
-		FontFace = U.Font.Semi,
-		Position = UDim2.fromOffset(hasIcon and 37 or 14, 0),
-		Size = UDim2.new(1, -(hasIcon and 37 or 14) - 40, 1, 0),
+		FontFace = U.Font.Bold,
+		Position = UDim2.fromOffset(26, 0),
+		Size = UDim2.new(1, -34, 1, 0),
 		TextTruncate = Enum.TextTruncate.AtEnd,
 		ZIndex = 5,
 		Parent = head,
-	})
-	local fold = U.icon(head, "chevron-down", 14, { Position = UDim2.new(1, -14, 0.5, 0), AnchorPoint = Vector2.new(1, 0.5), ZIndex = 5,
-		Theme = { ImageColor3 = "DimText" } })
-	local rule = U.new("Frame", {
-		Name = "Rule",
-		BorderSizePixel = 0,
-		AnchorPoint = Vector2.new(0, 1),
-		Position = UDim2.new(0, 14, 1, 0),
-		Size = UDim2.new(1, -28, 0, 1),
-		ZIndex = 4,
-		Theme = { BackgroundColor3 = "Line" },
-		Parent = head,
-	})
-	local clip = U.new("Frame", {
-		Name = "Clip",
-		BackgroundTransparency = 1,
-		ClipsDescendants = true,
-		Size = UDim2.new(1, 0, 0, 0),
-		AutomaticSize = Enum.AutomaticSize.Y,
-		LayoutOrder = 2,
-		ZIndex = 4,
-		Parent = card,
 	})
 	local rows = U.new("Frame", {
 		Name = "Rows",
 		BackgroundTransparency = 1,
 		Size = UDim2.new(1, 0, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
+		LayoutOrder = 2,
 		ZIndex = 4,
-		Parent = clip,
-	}, { U.list(0), U.pad(3, 14, 7, 14) })
+		Parent = card,
+	}, { U.list(3), U.pad(6, 8, 8, 8) })
 	local section = setmetatable({ Sub = sub, Title = title, Holder = card, Card = card, Rows = rows, count = 0, Folded = false }, Box)
 	function section:SetFolded(folded)
 		folded = folded and true or false
-		if section.Folded == folded then
-			return
-		end
 		section.Folded = folded
-		U.play(fold, { Rotation = folded and -90 or 0 }, U.Ease.Smooth)
-		U.play(rule, { BackgroundTransparency = folded and 1 or 0 })
-		local full = rows.AbsoluteSize.Y / math.max(Library.Scale, 0.01)
-		if folded then
-			clip.AutomaticSize = Enum.AutomaticSize.None
-			clip.Size = UDim2.new(1, 0, 0, full)
-			U.play(clip, { Size = UDim2.new(1, 0, 0, 0) }, U.Ease.Smooth)
-		else
-			U.play(clip, { Size = UDim2.new(1, 0, 0, full) }, U.Ease.Smooth)
-			task.delay(0.3, function()
-				if not section.Folded and clip.Parent then
-					clip.AutomaticSize = Enum.AutomaticSize.Y
-				end
-			end)
-		end
+		fold.Rotation = folded and -90 or 0
+		rows.Visible = not folded
 	end
 	U.connect(head.MouseButton1Click, function()
 		U.closePopups()
 		section:SetFolded(not section.Folded)
 	end)
-	U.connect(head.MouseEnter, function()
-		U.play(fold, { ImageColor3 = Theme.Text })
-	end)
-	U.connect(head.MouseLeave, function()
-		U.play(fold, { ImageColor3 = Theme.DimText })
-	end)
+	U.hover(head, head, "Head", "HeadHover")
 	section.TitleLabel = titleLabel
 	table.insert(sub.Sections, section)
 	return section
 end
 
-function Box:_row(height, label, automatic, plain)
+function Box:AddTabs(names)
+	local strip = self:_row(22)
+	local picked, tabs = nil, {}
+	local boxes = {}
+	local function pick(index)
+		U.closePopups()
+		picked = index
+		for order, tab in ipairs(tabs) do
+			local on = order == index
+			tab.rows.Visible = on
+			U.paint(tab.button, { TextColor3 = on and "Text" or "DimText", BackgroundColor3 = on and "Selected" or "Section" })
+			U.paint(tab.stroke, { Color = on and "AccentSoft" or "Border" })
+		end
+	end
+	for index, name in ipairs(names) do
+		local button = U.new("TextButton", {
+			Name = name,
+			AutoButtonColor = false,
+			BorderSizePixel = 0,
+			FontFace = U.Font.Medium,
+			TextSize = 13,
+			Text = name,
+			Position = UDim2.new((index - 1) / #names, 0, 0, 1),
+			Size = UDim2.new(1 / #names, 0, 0, 20),
+			ZIndex = 5,
+			Theme = { BackgroundColor3 = "Section", TextColor3 = "DimText" },
+			Parent = strip,
+		}, { U.corner(3) })
+		local stroke = U.stroke("Border")
+		stroke.Parent = button
+		self.count += 1
+		local rows = U.new("Frame", {
+			Name = name,
+			BackgroundTransparency = 1,
+			Size = UDim2.new(1, 0, 0, 0),
+			AutomaticSize = Enum.AutomaticSize.Y,
+			LayoutOrder = self.count,
+			ZIndex = 4,
+			Parent = self.Rows,
+		}, { U.list(3) })
+		tabs[index] = { button = button, stroke = stroke, rows = rows }
+		U.connect(button.MouseButton1Click, function()
+			if picked ~= index then
+				pick(index)
+			end
+		end)
+		boxes[index] = setmetatable({ Sub = self.Sub, Title = self.Title, Rows = rows, count = 0, Owner = self, Reveal = function()
+			pick(index)
+		end }, Box)
+	end
+	pick(1)
+	return table.unpack(boxes)
+end
+
+function Box:_row(height, label, automatic, _, opts)
 	self.count += 1
+	opts = opts or {}
 	local row = U.new("Frame", {
 		Name = "Row",
 		BackgroundTransparency = 1,
@@ -119,21 +130,29 @@ function Box:_row(height, label, automatic, plain)
 		ZIndex = 4,
 		Parent = self.Rows,
 	})
-	if self.count > 1 and not plain and not self.lastPlain then
-		U.new("Frame", {
-			Name = "Line",
-			BorderSizePixel = 0,
-			Size = UDim2.new(1, 0, 0, 1),
-			ZIndex = 4,
-			Theme = { BackgroundColor3 = "Line" },
-			Parent = row,
-		})
-	end
-	self.lastPlain = plain == true
 	if label and label ~= "" then
 		table.insert(U.rows, { text = string.lower(label), label = label, row = row, sub = self.Sub, section = self.Title, box = self })
 	end
-	return row
+	local parent = opts.Under and Options[opts.Under]
+	if not parent then
+		self.branch = nil
+		return row
+	end
+	if self.branch then
+		self.branch.Size = UDim2.new(0, 1, 1, 3)
+	end
+	self.branch = U.new("Frame", { Name = "Branch", BorderSizePixel = 0, Position = UDim2.fromOffset(6, -3), Size = UDim2.new(0, 1, 0.5, 3), ZIndex = 4,
+		Theme = { BackgroundColor3 = "BorderLight" }, Parent = row })
+	U.new("Frame", { Name = "Twig", BorderSizePixel = 0, Position = UDim2.new(0, 6, 0.5, 0), Size = UDim2.fromOffset(6, 1), ZIndex = 4,
+		Theme = { BackgroundColor3 = "BorderLight" }, Parent = row })
+	local inner = U.new("Frame", { Name = "Inner", BackgroundTransparency = 1, Position = UDim2.fromOffset(INDENT, 0), Size = UDim2.new(1, -INDENT, 1, 0),
+		ZIndex = 4, Parent = row })
+	local veil = U.new("Frame", { Name = "Veil", BorderSizePixel = 0, BackgroundTransparency = 0.45, Size = UDim2.fromScale(1, 1), ZIndex = 20,
+		Theme = { BackgroundColor3 = "Section" }, Parent = inner })
+	parent:OnChanged(function(on)
+		veil.Visible = not on
+	end)
+	return inner
 end
 
 function U.field(row, y, height)
@@ -142,16 +161,54 @@ function U.field(row, y, height)
 		AutoButtonColor = false,
 		Text = "",
 		BorderSizePixel = 0,
-		Position = UDim2.fromOffset(1, y),
-		Size = UDim2.new(1, -2, 0, height or 36),
+		Position = UDim2.fromOffset(0, y),
+		Size = UDim2.new(1, 0, 0, height or 22),
 		ZIndex = 5,
 		Theme = { BackgroundColor3 = "Element" },
 		Parent = row,
-	}, { U.corner(9) })
+	}, { U.corner(3) })
 	local stroke = U.stroke("Border")
 	stroke.Parent = field
-	U.shade(field, Color3.new(1, 1, 1), Color3.fromRGB(224, 222, 216))
 	return field, stroke
+end
+
+local function controlRow(box, name, opts)
+	local tall = U.textWidth(name, 14, U.Font.Medium) > 138
+	local row = box:_row(tall and ROW * 2 - 2 or ROW, name, false, false, opts)
+	U.text({
+		Name = "Label",
+		Text = name,
+		Position = tall and UDim2.new() or UDim2.new(SPLIT, 8, 0, 0),
+		Size = tall and UDim2.new(1, 0, 0, ROW - 2) or UDim2.new(1 - SPLIT, -8, 1, 0),
+		TextTruncate = Enum.TextTruncate.AtEnd,
+		ZIndex = 5,
+		Parent = row,
+	})
+	return U.new("Frame", {
+		Name = "Control",
+		BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(0, tall and ROW - 2 or 0),
+		Size = UDim2.new(tall and 1 or SPLIT, 0, 0, ROW),
+		ZIndex = 5,
+		Parent = row,
+	})
+end
+
+function U.pickMode(anchor, bind)
+	local modes = { { "Toggle", "Press to turn on or off" }, { "Hold", "On while held" }, { "Always", "Always on" } }
+	local frame, close = U.popup(anchor, 190, #modes * 22 + 8)
+	for index, mode in ipairs(modes) do
+		local item = U.new("TextButton", { Name = mode[1], AutoButtonColor = false, Text = "", BorderSizePixel = 0, Position = UDim2.fromOffset(4, 4 + (index - 1) * 22),
+			Size = UDim2.new(1, -8, 0, 22), ZIndex = 51, Theme = { BackgroundColor3 = bind.Mode == mode[1] and "Selected" or "Popup" }, Parent = frame }, { U.corner(3) })
+		U.text({ Text = mode[1], TextSize = 13, Position = UDim2.fromOffset(8, 0), Size = UDim2.new(0, 50, 1, 0), ZIndex = 52, Parent = item })
+		U.text({ Text = mode[2], TextSize = 12, TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.fromOffset(54, 0), Size = UDim2.new(1, -60, 1, 0),
+			ZIndex = 52, Theme = { TextColor3 = "DimText" }, Parent = item })
+		U.hover(item, item, bind.Mode == mode[1] and "Selected" or "Popup", "ElementHover")
+		item.MouseButton1Click:Connect(function()
+			bind:SetValue({ bind.Value, mode[1] })
+			close()
+		end)
+	end
 end
 
 local function slotKit(wrap, name, host, slots, reserve, onRender, render)
@@ -164,57 +221,62 @@ local function slotKit(wrap, name, host, slots, reserve, onRender, render)
 			Name = "Key",
 			AutoButtonColor = false,
 			BorderSizePixel = 0,
-			FontFace = U.Font.Semi,
+			FontFace = U.Font.Medium,
 			TextSize = 12,
 			Text = "",
-			Size = UDim2.fromOffset(0, 22),
+			Size = UDim2.fromOffset(0, 18),
 			AutomaticSize = Enum.AutomaticSize.X,
-			LayoutOrder = 1,
+			LayoutOrder = 2,
 			ZIndex = 7,
-			Theme = { BackgroundColor3 = "ElementAlt", TextColor3 = "SubText" },
+			Theme = { BackgroundColor3 = "Element", TextColor3 = "SubText" },
 			Parent = slots,
-		}, { U.corner(6), U.pad(0, 8, 0, 8) })
+		}, { U.corner(3), U.pad(0, 7, 0, 7) })
+		U.new("UISizeConstraint", { MinSize = Vector2.new(36, 0), Parent = chip })
 		local chipStroke = U.stroke("Border")
 		chipStroke.Parent = chip
 		reserve(52)
+		local boundAt = -1
 		local function refresh()
-			chip.Text = bind.Mode == "Always" and "Always" or U.keyName(bind.Key, true)
+			chip.Text = bind.Mode == "Always" and "Always" or (U.keyName(bind.Key, true) .. (bind.Key and bind.Mode == "Hold" and " (hold)" or ""))
+			U.paint(chip, { TextColor3 = (bind.Key or bind.Mode == "Always") and "Text" or "DimText" })
+			U.paint(chipStroke, { Color = "Border" })
 		end
 		bind.Refresh = refresh
 		refresh()
-		table.insert(onRender, function(on)
-			U.paint(chipStroke, { Color = (on and bind.Key) and "Accent" or "Border" })
-			U.paint(chip, { BackgroundColor3 = "ElementAlt", TextColor3 = (on and bind.Key) and "Text" or "SubText" })
-		end)
 		U.connect(chip.MouseButton1Click, function()
-			chip.Text = "..."
+			if U.cancelCapture then
+				U.cancelCapture()
+			end
+			U.hideHint()
+			chip.Text = "Press a key"
 			U.paint(chipStroke, { Color = "Accent" })
+			U.cancelCapture = refresh
 			U.capture = function(key)
+				U.cancelCapture = nil
+				boundAt = os.clock()
 				bind:SetValue(key)
-				render(true)
+				refresh()
 			end
 		end)
 		U.connect(chip.MouseButton2Click, function()
-			bind:CycleMode()
-			chip.Text = bind.Mode
-			task.delay(0.9, function()
-				if chip.Parent and not U.capture then
-					refresh()
-				end
-			end)
+			if not U.capture and not host.press and os.clock() - boundAt > 0.4 then
+				U.hideHint()
+				U.pickMode(chip, bind)
+			end
 		end)
-		U.hover(chip, chip, "ElementAlt", "ElementHover")
-		U.press(chip, 0.94)
+		U.hover(chip, chip, "Element", "ElementHover")
+		U.hint(chip, host.press and "Click, then press a key. Esc clears it." or "Click, then press a key. Esc clears it. Right-click for hold or always on.")
 		if bind.Mode == "Always" then
 			set(true)
 		end
-		render(true)
+		render()
 		return wrap
 	end
 	wrap.AddKeyPicker = wrap.AddKeybind
 	function wrap:AddColorPicker(colorId, colorOpts)
 		colorOpts = colorOpts or {}
-		local colorOption = U.option(colorId, "ColorPicker", typeof(colorOpts.Default) == "Color3" and colorOpts.Default or Color3.new(1, 1, 1))
+		local first = typeof(colorOpts.Default) == "Color3" and colorOpts.Default or Color3.new(1, 1, 1)
+		local colorOption = U.option(colorId, "ColorPicker", first)
 		wrap.Color = colorOption
 		local dot = U.new("TextButton", {
 			Name = "Color",
@@ -222,13 +284,12 @@ local function slotKit(wrap, name, host, slots, reserve, onRender, render)
 			Text = "",
 			BorderSizePixel = 0,
 			BackgroundColor3 = colorOption.Value,
-			Size = UDim2.fromOffset(30, 18),
-			LayoutOrder = 2,
+			Size = UDim2.fromOffset(26, 14),
+			LayoutOrder = 1,
 			ZIndex = 7,
 			Parent = slots,
-		}, { U.corner(6), U.stroke("BorderLight") })
-		U.press(dot, 0.92)
-		reserve(30)
+		}, { U.corner(3), U.stroke("BorderLight") })
+		reserve(26)
 		local function setColor(color, silent)
 			if typeof(color) ~= "Color3" then
 				return
@@ -244,16 +305,29 @@ local function slotKit(wrap, name, host, slots, reserve, onRender, render)
 			setColor(color)
 		end
 		U.connect(dot.MouseButton1Click, function()
-			U.openColorPicker(dot, colorOption.Value, colorOpts.Text or (name .. " colour"), setColor)
+			U.openColorPicker(dot, colorOption.Value, colorOpts.Text or (name .. " colour"), setColor, first)
 		end)
 		return wrap
 	end
 end
 
+local function slotHolder(row)
+	return U.new("Frame", {
+		Name = "Slots",
+		BackgroundTransparency = 1,
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, 0, 0.5, 0),
+		Size = UDim2.fromOffset(0, 20),
+		AutomaticSize = Enum.AutomaticSize.X,
+		ZIndex = 6,
+		Parent = row,
+	}, { U.list(6, true, { HorizontalAlignment = Enum.HorizontalAlignment.Right, VerticalAlignment = Enum.VerticalAlignment.Center }) })
+end
+
 function Box:AddToggle(id, opts)
 	opts = opts or {}
 	local name = tostring(opts.Text or id or "Toggle")
-	local row = self:_row(38, name)
+	local row = self:_row(ROW, name, false, false, opts)
 	local option = U.option(id, "Toggle", opts.Default == true)
 	option.Text = name
 	local button = U.new("TextButton", {
@@ -269,64 +343,39 @@ function Box:AddToggle(id, opts)
 		Name = "Check",
 		BorderSizePixel = 0,
 		AnchorPoint = Vector2.new(0, 0.5),
-		Position = UDim2.new(0, 1, 0.5, 0),
-		Size = UDim2.fromOffset(18, 18),
+		Position = UDim2.new(0, 0, 0.5, 0),
+		Size = UDim2.fromOffset(14, 14),
 		ZIndex = 5,
 		Theme = { BackgroundColor3 = "Element" },
 		Parent = row,
-	}, { U.corner(5) })
+	}, { U.corner(3) })
 	local checkStroke = U.stroke("BorderLight")
 	checkStroke.Parent = check
-	local fill = U.new("Frame", {
-		Name = "Fill",
-		BorderSizePixel = 0,
-		Size = UDim2.fromScale(1, 1),
-		BackgroundTransparency = 1,
-		ZIndex = 6,
-		Theme = { BackgroundColor3 = "Accent" },
-		Parent = check,
-	}, { U.corner(5) })
-	U.shade(fill, Color3.new(1, 1, 1), Color3.fromRGB(214, 212, 206))
-	local tick = U.icon(fill, "check", 13, { Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), ZIndex = 7,
+	local tick = U.icon(check, "check", 12, { Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), ZIndex = 7,
 		Theme = { ImageColor3 = "OnAccent" } })
-	local tickScale = U.new("UIScale", { Scale = 0, Parent = tick })
 	local label = U.text({
 		Name = "Label",
 		Text = name,
-		Position = UDim2.fromOffset(30, 0),
-		Size = UDim2.new(1, -30, 1, 0),
+		Position = UDim2.fromOffset(22, 0),
+		Size = UDim2.new(1, -22, 1, 0),
 		TextTruncate = Enum.TextTruncate.AtEnd,
 		ZIndex = 5,
 		Theme = { TextColor3 = "SubText" },
 		Parent = row,
 	})
-	local slots = U.new("Frame", {
-		Name = "Slots",
-		BackgroundTransparency = 1,
-		AnchorPoint = Vector2.new(1, 0.5),
-		Position = UDim2.new(1, 0, 0.5, 0),
-		Size = UDim2.fromOffset(0, 24),
-		AutomaticSize = Enum.AutomaticSize.X,
-		ZIndex = 6,
-		Parent = row,
-	}, { U.list(7, true, { HorizontalAlignment = Enum.HorizontalAlignment.Right, VerticalAlignment = Enum.VerticalAlignment.Center }) })
+	local slots = slotHolder(row)
 	local slotWidth = 0
 	local function reserve(amount)
 		slotWidth += amount + 7
-		label.Size = UDim2.new(1, -30 - slotWidth, 1, 0)
+		label.Size = UDim2.new(1, -22 - slotWidth, 1, 0)
 	end
-	local onRender = {}
 	local hovered = false
-	local NOW = TweenInfo.new(0)
-	local function render(instant)
+	local function render()
 		local on = option.Value
-		U.play(fill, { BackgroundTransparency = on and 0 or 1 }, instant and NOW or U.Ease.Base)
-		U.play(tickScale, { Scale = on and 1 or 0 }, instant and NOW or (on and U.Ease.Spring or U.Ease.Fast))
-		U.play(checkStroke, { Transparency = on and 1 or 0 }, instant and NOW or U.Ease.Base)
+		U.paint(check, { BackgroundColor3 = on and "Accent" or (hovered and "ElementHover" or "Element") })
+		U.paint(checkStroke, { Color = (on or hovered) and "Accent" or "BorderLight" })
 		U.paint(label, { TextColor3 = (on or hovered) and "Text" or "SubText" })
-		for _, fn in ipairs(onRender) do
-			fn(on)
-		end
+		tick.Visible = on
 	end
 	local function set(value, silent)
 		value = value and true or false
@@ -344,74 +393,53 @@ function Box:AddToggle(id, opts)
 	function option:SetValue(value)
 		set(value)
 	end
-	render(true)
+	render()
 	U.connect(button.MouseButton1Click, function()
 		set(not option.Value)
 	end)
 	U.connect(button.MouseEnter, function()
 		hovered = true
-		U.play(check, { BackgroundColor3 = Theme.ElementHover })
-		U.play(checkStroke, { Color = Theme.Accent })
-		U.paint(label, { TextColor3 = "Text" })
+		render()
 	end)
 	U.connect(button.MouseLeave, function()
 		hovered = false
-		U.play(check, { BackgroundColor3 = Theme.Element })
-		U.play(checkStroke, { Color = Theme.BorderLight })
-		U.paint(label, { TextColor3 = option.Value and "Text" or "SubText" })
+		render()
 	end)
-
+	U.hint(button, opts.Hint)
 	local wrap = { obj = option, Option = option }
 	local host = { name = name, get = function()
 		return option.Value
 	end, set = set }
-	slotKit(wrap, name, host, slots, reserve, onRender, render)
+	slotKit(wrap, name, host, slots, reserve, nil, render)
 	return wrap
 end
 
-local function slotRow(box, name)
-	local row = box:_row(38, name)
+local function slotRow(box, name, opts)
+	local row = box:_row(ROW, name, false, false, opts)
 	local label = U.text({
 		Name = "Label",
 		Text = name,
-		Position = UDim2.fromOffset(1, 0),
-		Size = UDim2.new(1, -1, 1, 0),
+		Size = UDim2.fromScale(1, 1),
 		TextTruncate = Enum.TextTruncate.AtEnd,
 		ZIndex = 5,
-		Theme = { TextColor3 = "SubText" },
 		Parent = row,
 	})
-	local slots = U.new("Frame", {
-		Name = "Slots",
-		BackgroundTransparency = 1,
-		AnchorPoint = Vector2.new(1, 0.5),
-		Position = UDim2.new(1, 0, 0.5, 0),
-		Size = UDim2.fromOffset(0, 24),
-		AutomaticSize = Enum.AutomaticSize.X,
-		ZIndex = 6,
-		Parent = row,
-	}, { U.list(7, true, { HorizontalAlignment = Enum.HorizontalAlignment.Right, VerticalAlignment = Enum.VerticalAlignment.Center }) })
+	local slots = slotHolder(row)
 	local slotWidth = 0
-	local function reserve(amount)
+	U.hint(row, opts and opts.Hint)
+	return row, label, slots, function(amount)
 		slotWidth += amount + 7
-		label.Size = UDim2.new(1, -1 - slotWidth, 1, 0)
+		label.Size = UDim2.new(1, -slotWidth, 1, 0)
 	end
-	return row, label, slots, reserve
 end
 
 function Box:AddKeybind(id, opts)
 	opts = opts or {}
 	local name = tostring(opts.Text or id or "Keybind")
-	local _, _, slots, reserve = slotRow(self, name)
+	local _, _, slots, reserve = slotRow(self, name, opts)
 	local state = false
-	local onRender = {}
-	local function render()
-		for _, fn in ipairs(onRender) do
-			fn(state)
-		end
-	end
 	local press = opts.Mode == "Press"
-	local host = { name = name, get = function()
+	local host = { name = name, press = press, get = function()
 		return state
 	end }
 	function host.set(value)
@@ -426,12 +454,11 @@ function Box:AddKeybind(id, opts)
 			return
 		end
 		state = value
-		render()
 		U.refreshKeybindList()
 		U.fire(opts.Callback, state)
 	end
 	local wrap = {}
-	slotKit(wrap, name, host, slots, reserve, onRender, render)
+	slotKit(wrap, name, host, slots, reserve, nil, function() end)
 	local keyOpts = table.clone(opts)
 	if press then
 		keyOpts.Mode = "Toggle"
@@ -449,11 +476,11 @@ Box.AddKeyPicker = Box.AddKeybind
 function Box:AddColorPicker(id, opts)
 	opts = opts or {}
 	local name = tostring(opts.Text or id or "Colour")
-	local _, _, slots, reserve = slotRow(self, name)
+	local _, _, slots, reserve = slotRow(self, name, opts)
 	local wrap = {}
 	slotKit(wrap, name, { name = name, get = function()
 		return false
-	end, set = function() end }, slots, reserve, {}, function() end)
+	end, set = function() end }, slots, reserve, nil, function() end)
 	wrap:AddColorPicker(id, opts)
 	return wrap.Color
 end
@@ -473,154 +500,133 @@ function Box:AddSlider(id, opts)
 		value = math.floor(value / step + 0.5) * step
 		return tonumber(string.format("%." .. rounding .. "f", value))
 	end
-	local option = U.option(id, "Slider", snap(opts.Default or min))
+	local first = snap(opts.Default or min)
+	local option = U.option(id, "Slider", first)
 	option.Text = name
 	option.Min, option.Max = min, max
-	local row = self:_row(54, name)
-	local label = U.text({
-		Name = "Label",
-		Text = name,
-		Position = UDim2.fromOffset(0, 8),
-		Size = UDim2.new(1, -84, 0, 22),
-		TextTruncate = Enum.TextTruncate.AtEnd,
-		ZIndex = 5,
-		Theme = { TextColor3 = "SubText" },
-		Parent = row,
-	})
-	local valueHolder = U.new("Frame", {
-		Name = "ValueBox",
+	local row = controlRow(self, name, opts)
+	local bar = U.new("TextButton", {
+		Name = "Bar",
+		AutoButtonColor = false,
+		Text = "",
 		BorderSizePixel = 0,
-		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -1, 0, 8),
-		Size = UDim2.fromOffset(0, 22),
-		AutomaticSize = Enum.AutomaticSize.X,
-		ZIndex = 6,
-		Theme = { BackgroundColor3 = "ElementAlt" },
-		Parent = row,
-	}, { U.corner(6), U.pad(0, 8, 0, 8) })
-	local valueStroke = U.stroke("Border")
-	valueStroke.Parent = valueHolder
-	local valueBox = U.new("TextBox", {
-		Name = "Value",
-		BackgroundTransparency = 1,
-		ClearTextOnFocus = true,
-		FontFace = U.Font.Semi,
-		TextSize = 13,
-		TextXAlignment = Enum.TextXAlignment.Center,
-		Size = UDim2.new(0, 0, 1, 0),
-		AutomaticSize = Enum.AutomaticSize.X,
-		ZIndex = 7,
-		Theme = { TextColor3 = "Text" },
-		Parent = valueHolder,
-	})
-	U.new("UISizeConstraint", { MinSize = Vector2.new(22, 0), Parent = valueBox })
-	local track = U.new("Frame", {
-		Name = "Track",
-		BorderSizePixel = 0,
-		Position = UDim2.fromOffset(6, 39),
-		Size = UDim2.new(1, -12, 0, 4),
+		Position = UDim2.fromOffset(0, 3),
+		Size = UDim2.new(1, 0, 1, -6),
 		ZIndex = 5,
 		Theme = { BackgroundColor3 = "Element" },
 		Parent = row,
-	}, { U.corner(2), U.stroke("Border") })
+	}, { U.corner(3) })
+	local stroke = U.stroke("Border")
+	stroke.Parent = bar
 	local fill = U.new("Frame", {
 		Name = "Fill",
 		BorderSizePixel = 0,
-		Size = UDim2.fromScale(0, 1),
 		ZIndex = 6,
-		Theme = { BackgroundColor3 = "Accent" },
-		Parent = track,
-	}, { U.corner(2) })
-	U.shade(fill, Color3.fromRGB(189, 187, 181), Color3.new(1, 1, 1), 0)
-	local knob = U.new("Frame", {
-		Name = "Knob",
+		Theme = { BackgroundColor3 = "AccentDark" },
+		Parent = bar,
+	}, { U.corner(3) })
+	local grab = U.new("Frame", {
+		Name = "Grab",
 		BorderSizePixel = 0,
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0, 0.5),
-		Size = UDim2.fromOffset(12, 12),
+		Size = UDim2.new(0, 8, 1, 0),
 		ZIndex = 7,
-		Theme = { BackgroundColor3 = "Text" },
-		Parent = track,
-	}, { U.corner(6) })
-	local knobStroke = U.new("UIStroke", { Thickness = 2, Theme = { Color = "Section" }, Parent = knob })
-	local knobScale = U.new("UIScale", { Scale = 1, Parent = knob })
-	local hit = U.new("TextButton", {
-		Name = "Hit",
-		AutoButtonColor = false,
-		Text = "",
-		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(0, 30),
-		Size = UDim2.new(1, 0, 0, 22),
+		Theme = { BackgroundColor3 = "AccentSoft" },
+		Parent = bar,
+	}, { U.corner(3) })
+	local value = U.text({
+		Name = "Value",
+		TextStrokeColor3 = Color3.new(0, 0, 0),
+		TextStrokeTransparency = 0.35,
+		TextSize = 13,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		Size = UDim2.fromScale(1, 1),
 		ZIndex = 8,
-		Parent = row,
+		Parent = bar,
 	})
-	local function render(instant)
+	local typing = U.new("TextBox", {
+		Name = "Type",
+		BorderSizePixel = 0,
+		ClearTextOnFocus = false,
+		Text = "",
+		FontFace = U.Font.Medium,
+		TextSize = 13,
+		Size = UDim2.fromScale(1, 1),
+		Visible = false,
+		ZIndex = 9,
+		Theme = { TextColor3 = "Text", BackgroundColor3 = "Element" },
+		Parent = bar,
+	}, { U.corner(3) })
+	local zero = min < 0 and max > 0 and -min / (max - min) or 0
+	local function render()
 		local alpha = (option.Value - min) / (max - min)
-		if not valueBox:IsFocused() then
-			valueBox.Text = string.format("%." .. rounding .. "f", option.Value) .. suffix
-		end
-		if instant then
-			fill.Size = UDim2.fromScale(alpha, 1)
-			knob.Position = UDim2.fromScale(alpha, 0.5)
-		else
-			U.play(fill, { Size = UDim2.fromScale(alpha, 1) }, U.Ease.Fast)
-			U.play(knob, { Position = UDim2.fromScale(alpha, 0.5) }, U.Ease.Fast)
-		end
+		value.Text = string.format("%." .. rounding .. "f", option.Value) .. suffix
+		local from, to = math.min(alpha, zero), math.max(alpha, zero)
+		fill.Position = UDim2.new(from, -8 * from + (from > 0 and 4 or 0), 0, 0)
+		fill.Size = UDim2.new(to - from, -8 * (to - from) + 4, 1, 0)
+		grab.Position = UDim2.new(alpha, -8 * alpha, 0, 0)
 	end
-	local function set(value, instant)
-		value = snap(value)
-		if option.Value == value then
-			render(instant)
+	local function set(wanted)
+		wanted = snap(wanted)
+		if option.Value == wanted then
 			return
 		end
-		option.Value = value
-		render(instant)
-		U.fire(opts.Callback, value)
+		option.Value = wanted
+		render()
+		U.fire(opts.Callback, wanted)
 		option:fire()
 	end
-	function option:SetValue(value)
-		set(value)
+	function option:SetValue(wanted)
+		set(wanted)
 	end
-	render(true)
-	local dragging, hovering = false, false
-	local function paintKnob()
-		local active = dragging or hovering
-		U.play(knobScale, { Scale = dragging and 1.3 or (hovering and 1.15 or 1) }, U.Ease.Spring)
-		U.play(knobStroke, { Thickness = active and 3 or 2 })
-		U.paint(label, { TextColor3 = active and "Text" or "SubText" })
+	render()
+	local hovering, dragging, lastDown, frozen = false, false, 0, false
+	local function paint()
+		U.paint(stroke, { Color = (hovering or dragging) and "Accent" or "Border" })
 	end
-	U.drag(hit, function(position)
-		local span = track.AbsoluteSize.X
-		if span > 0 then
-			set(min + (max - min) * math.clamp((position.X - track.AbsolutePosition.X) / span, 0, 1), true)
+	U.drag(bar, function(position)
+		local span = bar.AbsoluteSize.X - 8 * Library.Scale
+		if span > 0 and not frozen then
+			set(min + (max - min) * math.clamp((position.X - bar.AbsolutePosition.X - 4 * Library.Scale) / span, 0, 1))
 		end
 	end, function()
-		dragging = true
 		U.closePopups()
-		paintKnob()
+		U.hideHint()
+		dragging = true
+		frozen = os.clock() - lastDown < 0.3
+		lastDown = frozen and 0 or os.clock()
+		if frozen then
+			set(first)
+		end
+		paint()
 	end, function()
-		dragging = false
-		paintKnob()
+		dragging, frozen = false, false
+		paint()
 	end)
-	U.connect(hit.MouseEnter, function()
+	U.connect(bar.MouseEnter, function()
 		hovering = true
-		paintKnob()
+		paint()
 	end)
-	U.connect(hit.MouseLeave, function()
+	U.connect(bar.MouseLeave, function()
 		hovering = false
-		paintKnob()
+		paint()
 	end)
-	U.connect(valueBox.Focused, function()
-		U.play(valueStroke, { Color = Theme.Accent })
+	U.connect(bar.MouseButton2Click, function()
+		U.hideHint()
+		typing.Text = tostring(option.Value)
+		typing.Visible = true
+		typing:CaptureFocus()
+		pcall(function()
+			typing.SelectionStart, typing.CursorPosition = 1, #typing.Text + 1
+		end)
 	end)
-	U.connect(valueBox.FocusLost, function()
-		U.play(valueStroke, { Color = Theme.Border })
-		local typed = tonumber((valueBox.Text:gsub("[^%d%.%-]", "")))
+	U.connect(typing.FocusLost, function()
+		typing.Visible = false
+		local typed = tonumber((typing.Text:gsub("[^%d%.%-]", "")))
 		if typed then
 			set(typed)
 		end
-		render(true)
 	end)
+	U.hint(bar, (opts.Hint and opts.Hint .. "\n" or "") .. "Right-click to type a number. Double-click to reset.")
 	return option
 end
 
@@ -634,68 +640,44 @@ function Box:AddDropdown(id, opts)
 	option.Values = opts.Values or {}
 	if multi then
 		option.Value = U.toSet(opts.Default)
+		option.Default = table.clone(option.Value)
 	else
 		local default = opts.Default
 		if type(default) == "number" and option.Values[default] ~= nil and not table.find(option.Values, default) then
 			default = option.Values[default]
 		end
 		option.Value = default
+		option.Default = default
 	end
-	local CLOSED = 44
-	local page = self.Sub.Page
-	local row = self:_row(CLOSED, name, false, true)
-	row.ClipsDescendants = true
-	local button, buttonStroke = U.field(row, 4, 36)
-	button.Name = "Button"
-	local labelWidth = math.min(U.textWidth(name, 14, U.Font.Medium), 150)
-	U.text({
-		Name = "Label",
-		Text = name,
-		Position = UDim2.fromOffset(12, 0),
-		Size = UDim2.new(0, labelWidth + 4, 1, 0),
-		TextTruncate = Enum.TextTruncate.AtEnd,
-		ZIndex = 6,
-		Theme = { TextColor3 = "SubText" },
-		Parent = button,
-	})
+	local row = controlRow(self, name, opts)
+	local button = U.new("TextButton", {
+		Name = "Button",
+		AutoButtonColor = false,
+		Text = "",
+		BorderSizePixel = 0,
+		Position = UDim2.fromOffset(0, 1),
+		Size = UDim2.new(1, 0, 1, -2),
+		ZIndex = 5,
+		Theme = { BackgroundColor3 = "Element" },
+		Parent = row,
+	}, { U.corner(3) })
+	local stroke = U.stroke("Border")
+	stroke.Parent = button
 	local valueLabel = U.text({
 		Name = "Value",
-		FontFace = U.Font.Semi,
-		TextXAlignment = Enum.TextXAlignment.Right,
-		Position = UDim2.fromOffset(labelWidth + 26, 0),
-		Size = UDim2.new(1, -(labelWidth + 26) - 34, 1, 0),
+		TextSize = 13,
+		Position = UDim2.fromOffset(7, 0),
+		Size = UDim2.new(1, -31, 1, 0),
 		TextTruncate = Enum.TextTruncate.AtEnd,
 		ZIndex = 6,
 		Parent = button,
 	})
-	local badge = U.text({
-		Name = "Count",
-		TextSize = 12,
-		FontFace = U.Font.Bold,
-		TextXAlignment = Enum.TextXAlignment.Center,
-		AnchorPoint = Vector2.new(1, 0.5),
-		Position = UDim2.new(1, -32, 0.5, 0),
-		Size = UDim2.fromOffset(20, 18),
-		BackgroundTransparency = 0,
-		Visible = false,
-		ZIndex = 6,
-		Theme = { TextColor3 = "OnAccent", BackgroundColor3 = "AccentSoft" },
-		Parent = button,
-	})
-	U.corner(9).Parent = badge
-	local chevron = U.icon(button, "chevron-down", 15, { Position = UDim2.new(1, -11, 0.5, 0), AnchorPoint = Vector2.new(1, 0.5), ZIndex = 6 })
-	local panel = U.new("Frame", {
-		Name = "List",
-		BorderSizePixel = 0,
-		ClipsDescendants = true,
-		Position = UDim2.fromOffset(1, 44),
-		Size = UDim2.new(1, -2, 0, 0),
-		Visible = false,
-		ZIndex = 5,
-		Theme = { BackgroundColor3 = "ElementAlt" },
-		Parent = row,
-	}, { U.corner(9), U.stroke("Border") })
+	local arrow = U.new("Frame", { Name = "Arrow", BorderSizePixel = 0, AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(1, 0),
+		Size = UDim2.new(0, 20, 1, 0), ZIndex = 6, Theme = { BackgroundColor3 = "ElementHover" }, Parent = button }, { U.corner(3) })
+	U.icon(arrow, "chevron-down", 13, { Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), ZIndex = 7,
+		Theme = { ImageColor3 = "Accent" } })
 	local function render()
+		local text
 		if multi then
 			local picked = {}
 			for _, value in ipairs(option.Values) do
@@ -703,245 +685,157 @@ function Box:AddDropdown(id, opts)
 					table.insert(picked, tostring(value))
 				end
 			end
-			valueLabel.Text = #picked > 0 and table.concat(picked, ", ") or "None"
-			U.paint(valueLabel, { TextColor3 = #picked > 0 and "Text" or "DimText" })
-			badge.Visible = #picked > 1
-			badge.Text = tostring(#picked)
-			valueLabel.Size = UDim2.new(1, -(labelWidth + 26) - (badge.Visible and 60 or 34), 1, 0)
+			text = #picked == 0 and "None" or (#picked == #option.Values and #picked > 1 and "All") or table.concat(picked, ", ")
 		else
-			valueLabel.Text = option.Value ~= nil and tostring(option.Value) or "None"
-			U.paint(valueLabel, { TextColor3 = option.Value ~= nil and "Text" or "DimText" })
+			text = option.Value ~= nil and tostring(option.Value) or "None"
 		end
+		valueLabel.Text = text
+		U.paint(valueLabel, { TextColor3 = text == "None" and "DimText" or "Text" })
 	end
 	local function changed()
 		render()
 		U.fire(opts.Callback, option.Value)
 		option:fire()
 	end
-	local filter, build = "", nil
-	local function panelHeight()
-		local count = 0
-		for _, value in ipairs(option.Values) do
-			if filter == "" or string.find(string.lower(tostring(value)), filter, 1, true) then
-				count += 1
-			end
-		end
-		return math.min(math.max(count, 1), 6) * 30 + 8 + (#option.Values > 8 and 35 or 0)
-	end
-	local function resize(instant)
-		local height = option.Open and panelHeight() or 0
-		local info = instant and TweenInfo.new(0) or U.Ease.Smooth
-		U.play(panel, { Size = UDim2.new(1, -2, 0, height) }, info)
-		U.play(row, { Size = UDim2.new(1, 0, 0, option.Open and (CLOSED + height + 5) or CLOSED) }, info)
-	end
-	local function close(instant)
-		if not option.Open then
-			return
-		end
-		option.Open = false
-		U.popups[row] = nil
-		U.play(chevron, { Rotation = 0, ImageColor3 = Theme.SubText })
-		U.play(buttonStroke, { Color = Theme.Border })
-		resize(instant)
-		task.delay(instant and 0 or 0.3, function()
-			if not option.Open and panel.Parent then
-				panel.Visible = false
-			end
+	local close, refill
+	local function open()
+		U.hideHint()
+		local tall = #option.Values > 8
+		local extra = (tall and 26 or 0) + (multi and 26 or 0)
+		local height = math.min(math.max(#option.Values, 1), 10) * 22 + 8 + extra
+		local width = math.max(150, button.AbsoluteSize.X / math.max(Library.Scale, 0.01))
+		local frame
+		frame, close = U.popup(button, width, height, function()
+			option.Open, close, refill = false, nil, nil
+			U.paint(stroke, { Color = "Border" })
 		end)
-	end
-	build = function()
-		for _, child in ipairs(panel:GetChildren()) do
-			if not child:IsA("UICorner") and not child:IsA("UIStroke") then
-				child:Destroy()
-			end
-		end
-		local searchable = #option.Values > 8
-		local fill
-		if searchable then
-			U.icon(panel, "search", 14, { Position = UDim2.fromOffset(12, 10), ZIndex = 6, Theme = { ImageColor3 = "DimText" } })
+		option.Open = true
+		U.paint(stroke, { Color = "Accent" })
+		local filter, y, items = "", 4, {}
+		if tall then
 			local box = U.new("TextBox", {
 				Name = "Search",
-				BackgroundTransparency = 1,
+				BorderSizePixel = 0,
 				ClearTextOnFocus = false,
-				Text = filter,
+				Text = "",
 				PlaceholderText = "Search",
 				FontFace = U.Font.Medium,
 				TextSize = 13,
 				TextXAlignment = Enum.TextXAlignment.Left,
-				Position = UDim2.fromOffset(34, 0),
-				Size = UDim2.new(1, -44, 0, 34),
-				ZIndex = 6,
-				Theme = { TextColor3 = "Text", PlaceholderColor3 = "DimText" },
-				Parent = panel,
-			})
-			U.new("Frame", { Name = "Rule", BorderSizePixel = 0, Position = UDim2.fromOffset(0, 34), Size = UDim2.new(1, 0, 0, 1), ZIndex = 6,
-				Theme = { BackgroundColor3 = "Line" }, Parent = panel })
+				Position = UDim2.fromOffset(4, 4),
+				Size = UDim2.new(1, -8, 0, 22),
+				ZIndex = 52,
+				Theme = { TextColor3 = "Text", PlaceholderColor3 = "DimText", BackgroundColor3 = "Element" },
+				Parent = frame,
+			}, { U.corner(3), U.pad(0, 6, 0, 6) })
 			box:GetPropertyChangedSignal("Text"):Connect(function()
-				local wanted = string.lower(box.Text)
-				if wanted ~= filter then
-					filter = wanted
-					local list = panel:FindFirstChild("Items")
-					if list then
-						list:Destroy()
-					end
-					fill()
-					resize()
+				filter = string.lower(box.Text)
+				if refill then
+					refill()
 				end
 			end)
+			y += 26
 		end
-		fill = function()
-			local top = searchable and 35 or 0
-			local list = U.new("ScrollingFrame", {
-				Name = "Items",
-				BackgroundTransparency = 1,
-				BorderSizePixel = 0,
-				Position = UDim2.fromOffset(4, top + 4),
-				Size = UDim2.new(1, -8, 1, -(top + 8)),
-				CanvasSize = UDim2.new(),
-				AutomaticCanvasSize = Enum.AutomaticSize.Y,
-				ScrollBarThickness = 3,
-				ScrollingDirection = Enum.ScrollingDirection.Y,
-				ZIndex = 6,
-				Theme = { ScrollBarImageColor3 = "BorderLight" },
-				Parent = panel,
-			}, { U.list(0) })
-			local shown = 0
+		if multi then
+			for index, word in ipairs({ "All", "None" }) do
+				local pick = U.flatButton(frame, word, { TextSize = 13, Position = UDim2.new((index - 1) / 2, index == 1 and 4 or 2, 0, y),
+					Size = UDim2.new(0.5, -6, 0, 20), ZIndex = 52 })
+				pick.MouseButton1Click:Connect(function()
+					local set = index == 1 and table.clone(option.Value) or {}
+					for _, value in ipairs(option.Values) do
+						local key = tostring(value)
+						local match = filter == "" or string.find(string.lower(key), filter, 1, true) ~= nil
+						if index == 1 and match then
+							set[key] = true
+						elseif index == 2 and not match then
+							set[key] = option.Value[key]
+						end
+					end
+					option.Value = set
+					changed()
+					for _, item in ipairs(items) do
+						item()
+					end
+				end)
+			end
+			y += 26
+		end
+		local list = U.new("ScrollingFrame", {
+			Name = "Items",
+			BackgroundTransparency = 1,
+			BorderSizePixel = 0,
+			Position = UDim2.fromOffset(4, y),
+			Size = UDim2.new(1, -8, 1, -y - 4),
+			CanvasSize = UDim2.new(),
+			AutomaticCanvasSize = Enum.AutomaticSize.Y,
+			ScrollBarThickness = 3,
+			ScrollingDirection = Enum.ScrollingDirection.Y,
+			ZIndex = 52,
+			Theme = { ScrollBarImageColor3 = "Accent" },
+			Parent = frame,
+		}, { U.list(0) })
+		refill = function()
+			table.clear(items)
+			for _, child in ipairs(list:GetChildren()) do
+				if child:IsA("GuiObject") then
+					child:Destroy()
+				end
+			end
 			for index, value in ipairs(option.Values) do
-				local textValue = tostring(value)
-				if filter == "" or string.find(string.lower(textValue), filter, 1, true) then
-					shown += 1
-					local function isOn()
-						if multi then
-							return option.Value[textValue] == true
-						end
-						return option.Value == value
-					end
-					local item = U.new("TextButton", {
-						Name = textValue,
-						AutoButtonColor = false,
-						Text = "",
-						BorderSizePixel = 0,
-						BackgroundTransparency = 1,
-						Size = UDim2.new(1, 0, 0, 30),
-						LayoutOrder = index,
-						ZIndex = 7,
-						Theme = { BackgroundColor3 = "Element" },
-						Parent = list,
-					}, { U.corner(7) })
-					local mark, tick
-					if multi then
-						mark = U.new("Frame", {
-							Name = "Check",
-							BorderSizePixel = 0,
-							AnchorPoint = Vector2.new(0, 0.5),
-							Position = UDim2.new(0, 9, 0.5, 0),
-							Size = UDim2.fromOffset(16, 16),
-							ZIndex = 8,
-							Parent = item,
-						}, { U.corner(5), U.stroke("BorderLight") })
-						tick = U.icon(mark, "check", 12, { Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), ZIndex = 9,
-							Theme = { ImageColor3 = "OnAccent" } })
-					else
-						mark = U.new("Frame", {
-							Name = "Bar",
-							BorderSizePixel = 0,
-							AnchorPoint = Vector2.new(0, 0.5),
-							Position = UDim2.new(0, 2, 0.5, 0),
-							Size = UDim2.fromOffset(0, 0),
-							BackgroundTransparency = 1,
-							ZIndex = 8,
-							Theme = { BackgroundColor3 = "Accent" },
-							Parent = item,
-						}, { U.corner(2) })
-						tick = U.icon(item, "check", 14, { Position = UDim2.new(1, -10, 0.5, 0), AnchorPoint = Vector2.new(1, 0.5), ZIndex = 8,
-							Theme = { ImageColor3 = "Accent" } })
-					end
-					local label = U.text({
-						Text = textValue,
-						Position = UDim2.fromOffset(multi and 34 or 14, 0),
-						Size = UDim2.new(1, multi and -42 or -44, 1, 0),
-						TextTruncate = Enum.TextTruncate.AtEnd,
-						ZIndex = 8,
-						Parent = item,
-					})
+				local key = tostring(value)
+				if filter == "" or string.find(string.lower(key), filter, 1, true) then
+					local item = U.new("TextButton", { Name = key, AutoButtonColor = false, Text = "", BorderSizePixel = 0, Size = UDim2.new(1, -4, 0, 22),
+						LayoutOrder = index, ZIndex = 53, Theme = { BackgroundColor3 = "Popup" }, Parent = list }, { U.corner(3) })
+					local mark = multi and U.new("Frame", { Name = "Check", BorderSizePixel = 0, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 6, 0.5, 0),
+						Size = UDim2.fromOffset(12, 12), ZIndex = 54, Parent = item }, { U.corner(3), U.stroke("BorderLight") })
+					local label = U.text({ Text = key, TextSize = 13, Position = UDim2.fromOffset(multi and 25 or 7, 0), Size = UDim2.new(1, multi and -29 or -11, 1, 0),
+						TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 54, Parent = item })
 					local hovered = false
-					local function paintItem()
-						local on = isOn()
-						U.paint(label, { TextColor3 = (on or hovered) and "Text" or "SubText" })
-						item.BackgroundTransparency = hovered and 0 or ((on and not multi) and 0.35 or 1)
+					local function paint()
+						local on
 						if multi then
+							on = option.Value[key] == true
 							U.paint(mark, { BackgroundColor3 = on and "Accent" or "Element" })
-							tick.Visible = on
 						else
-							mark.Visible = on
-							tick.Visible = on
+							on = option.Value == value
 						end
+						U.paint(label, { TextColor3 = (on or hovered) and "Text" or "SubText" })
+						U.paint(item, { BackgroundColor3 = hovered and "ElementHover" or (on and not multi and "Selected" or "Popup") })
 					end
-					paintItem()
+					paint()
+					table.insert(items, paint)
 					item.MouseEnter:Connect(function()
 						hovered = true
-						paintItem()
+						paint()
 					end)
 					item.MouseLeave:Connect(function()
 						hovered = false
-						paintItem()
+						paint()
 					end)
 					item.MouseButton1Click:Connect(function()
 						if multi then
 							local set = table.clone(option.Value)
-							set[textValue] = (not set[textValue]) or nil
+							set[key] = (not set[key]) or nil
 							option.Value = set
-							paintItem()
+							paint()
 							changed()
 						else
 							option.Value = value
 							option.Pending = nil
 							changed()
-							close()
+							if close then
+								close()
+							end
 						end
 					end)
 				end
 			end
-			if shown == 0 then
-				U.text({
-					Text = #option.Values == 0 and "Nothing to pick" or "No matches",
-					TextSize = 13,
-					TextXAlignment = Enum.TextXAlignment.Center,
-					Size = UDim2.new(1, 0, 0, 30),
-					ZIndex = 7,
-					Theme = { TextColor3 = "DimText" },
-					Parent = list,
-				})
+			if #items == 0 then
+				U.text({ Text = #option.Values == 0 and "Nothing to pick" or "No matches", TextSize = 13, TextXAlignment = Enum.TextXAlignment.Center,
+					Size = UDim2.new(1, 0, 0, 22), ZIndex = 53, Theme = { TextColor3 = "DimText" }, Parent = list })
 			end
 		end
-		fill()
-	end
-	local function open()
-		if option.Open then
-			return
-		end
-		U.closePopups()
-		option.Open = true
-		U.popups[row] = function()
-			close()
-		end
-		filter = ""
-		build()
-		panel.Visible = true
-		U.play(chevron, { Rotation = 180, ImageColor3 = Theme.Accent })
-		U.play(buttonStroke, { Color = Theme.Accent })
-		resize()
-		task.delay(0.32, function()
-			if not option.Open or not row.Parent then
-				return
-			end
-			pcall(function()
-				local over = (row.AbsolutePosition.Y + row.AbsoluteSize.Y) - (page.AbsolutePosition.Y + page.AbsoluteSize.Y)
-				if over > 0 then
-					U.play(page, { CanvasPosition = Vector2.new(0, page.CanvasPosition.Y + over / math.max(Library.Scale, 0.01) + 10) }, U.Ease.Smooth)
-				end
-			end)
-		end)
+		refill()
 	end
 	function option:SetValue(value)
 		if multi then
@@ -966,8 +860,8 @@ function Box:AddDropdown(id, opts)
 		end
 		render()
 		option:fire()
-		if option.Open then
-			build()
+		if refill then
+			refill()
 		end
 	end
 	function option:SetValues(list)
@@ -975,16 +869,16 @@ function Box:AddDropdown(id, opts)
 		local restored = false
 		if multi then
 			local wanted = table.clone(option.Value)
-			for name in pairs(option.Pending or {}) do
-				wanted[name] = true
+			for key in pairs(option.Pending or {}) do
+				wanted[key] = true
 			end
 			local set = {}
 			for _, item in ipairs(option.Values) do
-				local name = tostring(item)
-				if wanted[name] then
-					restored = restored or not option.Value[name]
-					set[name] = true
-					wanted[name] = nil
+				local key = tostring(item)
+				if wanted[key] then
+					restored = restored or not option.Value[key]
+					set[key] = true
+					wanted[key] = nil
 				end
 			end
 			option.Value = set
@@ -1002,20 +896,20 @@ function Box:AddDropdown(id, opts)
 		if restored then
 			option:fire()
 		end
-		if option.Open then
-			build()
-			resize()
+		if refill then
+			refill()
 		end
 	end
 	render()
 	U.connect(button.MouseButton1Click, function()
-		if option.Open then
+		if close then
 			close()
 		else
 			open()
 		end
 	end)
 	U.hover(button, button, "Element", "ElementHover")
+	U.hint(button, opts.Hint)
 	return option
 end
 
@@ -1024,31 +918,21 @@ function Box:AddInput(id, opts)
 	local name = tostring(opts.Text or id or "Input")
 	local option = U.option(id, "Input", tostring(opts.Default or ""))
 	option.Text = name
-	local row = self:_row(44, name, false, true)
-	local holder, stroke = U.field(row, 4, 36)
-	local labelWidth = math.min(U.textWidth(name, 14, U.Font.Medium), 150)
-	U.text({
-		Name = "Label",
-		Text = name,
-		Position = UDim2.fromOffset(12, 0),
-		Size = UDim2.new(0, labelWidth + 4, 1, 0),
-		TextTruncate = Enum.TextTruncate.AtEnd,
-		ZIndex = 6,
-		Theme = { TextColor3 = "SubText" },
-		Parent = holder,
-	})
+	local row = controlRow(self, name, opts)
+	local holder, stroke = U.field(row, 1, 20)
+	holder.Size = UDim2.new(1, 0, 1, -2)
 	local box = U.new("TextBox", {
 		Name = "Box",
 		BackgroundTransparency = 1,
 		ClearTextOnFocus = false,
 		Text = option.Value,
 		PlaceholderText = tostring(opts.Placeholder or ""),
-		FontFace = U.Font.Semi,
-		TextSize = 14,
-		TextXAlignment = Enum.TextXAlignment.Right,
+		FontFace = U.Font.Medium,
+		TextSize = 13,
+		TextXAlignment = Enum.TextXAlignment.Left,
 		ClipsDescendants = true,
-		Position = UDim2.fromOffset(labelWidth + 26, 0),
-		Size = UDim2.new(1, -(labelWidth + 26) - 12, 1, 0),
+		Position = UDim2.fromOffset(7, 0),
+		Size = UDim2.new(1, -14, 1, 0),
 		ZIndex = 6,
 		Theme = { TextColor3 = "Text", PlaceholderColor3 = "DimText" },
 		Parent = holder,
@@ -1081,10 +965,10 @@ function Box:AddInput(id, opts)
 		box:CaptureFocus()
 	end)
 	U.connect(box.Focused, function()
-		U.play(stroke, { Color = Theme.Accent })
+		U.paint(stroke, { Color = "Accent" })
 	end)
 	U.connect(box.FocusLost, function()
-		U.play(stroke, { Color = Theme.Border })
+		U.paint(stroke, { Color = "Border" })
 		set(box.Text)
 	end)
 	if opts.Numeric then
@@ -1095,6 +979,7 @@ function Box:AddInput(id, opts)
 			end
 		end)
 	end
+	U.hint(holder, opts.Hint)
 	return option
 end
 
@@ -1104,36 +989,12 @@ function Box:AddButton(opts, func)
 	end
 	opts = opts or {}
 	local name = tostring(opts.Text or "Button")
-	local row = self:_row(44, name, false, true)
-	local button = U.new("TextButton", {
-		Name = "Button",
-		AutoButtonColor = false,
-		BorderSizePixel = 0,
-		FontFace = U.Font.Semi,
-		TextSize = 14,
-		Text = name,
-		Position = UDim2.fromOffset(1, 4),
-		Size = UDim2.new(1, -2, 0, 36),
-		ZIndex = 5,
-		Theme = { BackgroundColor3 = "Element", TextColor3 = "Text" },
-		Parent = row,
-	}, { U.corner(9) })
-	local stroke = U.stroke("Border")
-	stroke.Parent = button
-	U.shade(button, Color3.new(1, 1, 1), Color3.fromRGB(218, 216, 210))
-	U.ripple(button)
-	U.press(button, 0.98)
-	U.connect(button.MouseEnter, function()
-		U.play(button, { BackgroundColor3 = Theme.ElementHover })
-		U.play(stroke, { Color = Theme.BorderLight })
-	end)
-	U.connect(button.MouseLeave, function()
-		U.play(button, { BackgroundColor3 = Theme.Element })
-		U.play(stroke, { Color = Theme.Border })
-	end)
+	local row = self:_row(24, name, false, true, opts)
+	local button = U.flatButton(row, name, { TextSize = 13, FontFace = U.Font.Medium, Position = UDim2.fromOffset(0, 1), Size = UDim2.new(1, 0, 1, -2) })
 	U.connect(button.MouseButton1Click, function()
 		U.fire(opts.Func or opts.Callback)
 	end)
+	U.hint(button, opts.Hint)
 	local api = { Instance = button }
 	function api:SetText(text)
 		button.Text = tostring(text)
@@ -1150,14 +1011,13 @@ function Box:AddLabel(text)
 		TextWrapped = true,
 		RichText = true,
 		TextYAlignment = Enum.TextYAlignment.Top,
-		Position = UDim2.fromOffset(0, 10),
 		Size = UDim2.new(1, 0, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		ZIndex = 5,
-		Theme = { TextColor3 = "SubText" },
+		Theme = { TextColor3 = "DimText" },
 		Parent = row,
 	})
-	U.new("UIPadding", { PaddingBottom = UDim.new(0, 10), Parent = row })
+	U.new("UIPadding", { PaddingTop = UDim.new(0, 2), PaddingBottom = UDim.new(0, 2), Parent = row })
 	local api = { Instance = label }
 	function api:SetText(value)
 		pcall(function()
@@ -1168,10 +1028,10 @@ function Box:AddLabel(text)
 end
 
 function Box:AddDivider()
-	self.lastPlain = false
+	U.new("Frame", { Name = "Line", BorderSizePixel = 0, Position = UDim2.fromScale(0, 0.5), Size = UDim2.new(1, 0, 0, 1), ZIndex = 4,
+		Theme = { BackgroundColor3 = "Border" }, Parent = self:_row(7) })
 end
 
 function Box:AddRow(height)
-	local row = self:_row(tonumber(height) or 40, nil)
-	return row
+	return self:_row(tonumber(height) or 40)
 end

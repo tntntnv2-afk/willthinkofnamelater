@@ -33,7 +33,6 @@ function U.buildPerformance(tab, saved)
 			end)
 		end
 	end
-
 	local EMITTERS = { ParticleEmitter = true, Trail = true, Beam = true, Fire = true, Smoke = true, Sparkles = true }
 	local EFFECTS = { BloomEffect = true, BlurEffect = true, SunRaysEffect = true, DepthOfFieldEffect = true }
 	local rules = {
@@ -120,7 +119,6 @@ function U.buildPerformance(tab, saved)
 		rules[name].on = enable
 		sweep(name, enable)
 	end
-
 	local focused = true
 	local capChoice = "Game default"
 	local lowUnfocused, hideUnfocused, hideAlways = false, false, false
@@ -157,7 +155,6 @@ function U.buildPerformance(tab, saved)
 		applyCap()
 		applyRender()
 	end)
-
 	local quality = { on = false }
 	local function setQuality(enable)
 		quality.on = enable
@@ -195,7 +192,6 @@ function U.buildPerformance(tab, saved)
 			end
 		end)
 	end
-
 	local toggles = {}
 	local function toggle(box, key, text, apply)
 		local id = "__vesper_perf_" .. key
@@ -205,7 +201,6 @@ function U.buildPerformance(tab, saved)
 		end })
 		table.insert(toggles, { id = id, key = key })
 	end
-
 	local frames = page:AddLeftGroupbox("Frame rate", "gauge")
 	local CAPS = { "Game default", "30", "60", "120", "144", "240", "Unlimited" }
 	frames:AddDropdown("__vesper_perf_cap", { Text = "FPS limit", Values = CAPS, Default = "Game default", Callback = function(value)
@@ -233,7 +228,6 @@ function U.buildPerformance(tab, saved)
 		applyRender()
 	end)
 	frames:AddLabel("Stop drawing blanks the game view but keeps scripts and this menu running. It is the biggest saving for AFK farming.")
-
 	local graphics = page:AddRightGroupbox("Graphics", "layers")
 	toggle(graphics, "quality", "Lowest graphics quality", setQuality)
 	toggle(graphics, "shadows", "No shadows", setShadows)
@@ -260,7 +254,6 @@ function U.buildPerformance(tab, saved)
 		capChoice = "Game default"
 		U.writeMenu("perf_cap", capChoice)
 	end })
-
 	Library:OnUnload(function()
 		for name, rule in pairs(rules) do
 			if rule.on then
@@ -285,7 +278,6 @@ function U.buildPerformance(tab, saved)
 			RunService:Set3dRenderingEnabled(true)
 		end)
 	end)
-
 	task.defer(function()
 		if type(saved.perf_cap) == "string" and table.find(CAPS, saved.perf_cap) and saved.perf_cap ~= "Game default" then
 			capChoice = saved.perf_cap

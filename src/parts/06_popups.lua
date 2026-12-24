@@ -7,9 +7,9 @@ function U.popup(anchor, width, height, onClose)
 	local view = layer.AbsoluteSize
 	width = width or (size.X / scale)
 	local x = math.clamp(origin.X, 4, math.max(4, view.X - width * scale - 4))
-	local y = origin.Y + size.Y + 6
+	local y = origin.Y + size.Y + 3
 	if y + height * scale > view.Y - 4 and origin.Y - height * scale - 6 > 4 then
-		y = origin.Y - height * scale - 6
+		y = origin.Y - height * scale - 3
 	end
 	local frame = U.new("TextButton", {
 		Name = "Popup",
@@ -19,9 +19,9 @@ function U.popup(anchor, width, height, onClose)
 		Position = UDim2.fromOffset(x, y),
 		Size = UDim2.fromOffset(width, height),
 		ZIndex = 50,
-		Theme = { BackgroundColor3 = "ElementAlt" },
+		Theme = { BackgroundColor3 = "Popup" },
 		Parent = layer,
-	}, { U.corner(10), U.stroke("Line"), U.new("UIScale", { Scale = scale }) })
+	}, { U.corner(3), U.stroke("BorderLight"), U.new("UIScale", { Scale = scale }) })
 	local closed = false
 	local outside
 	local function close()
@@ -59,14 +59,14 @@ function U.popup(anchor, width, height, onClose)
 	return frame, close
 end
 
-function U.openColorPicker(anchor, color, title, apply)
+function U.openColorPicker(anchor, color, title, apply, original)
 	local frame = U.popup(anchor, 216, 222)
 	local h, s, v = color:ToHSV()
 	U.text({
 		Text = tostring(title or "Colour"),
 		TextSize = 13,
 		Position = UDim2.fromOffset(12, 8),
-		Size = UDim2.new(1, -24, 0, 18),
+		Size = UDim2.new(1, -74, 0, 18),
 		TextTruncate = Enum.TextTruncate.AtEnd,
 		ZIndex = 51,
 		Theme = { TextColor3 = "SubText" },
@@ -82,15 +82,15 @@ function U.openColorPicker(anchor, color, title, apply)
 		Size = UDim2.fromOffset(192, 118),
 		ZIndex = 51,
 		Parent = frame,
-	}, { U.corner(8) })
+	}, { U.corner(3) })
 	local white = U.new("Frame", { BorderSizePixel = 0, BackgroundColor3 = Color3.new(1, 1, 1), Size = UDim2.fromScale(1, 1), ZIndex = 52, Parent = square },
-		{ U.corner(8) })
+		{ U.corner(3) })
 	U.new("UIGradient", {
 		Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(1, 1) }),
 		Parent = white,
 	})
 	local black = U.new("Frame", { BorderSizePixel = 0, BackgroundColor3 = Color3.new(0, 0, 0), Size = UDim2.fromScale(1, 1), ZIndex = 53, Parent = square },
-		{ U.corner(8) })
+		{ U.corner(3) })
 	U.new("UIGradient", {
 		Rotation = 90,
 		Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(1, 0) }),
@@ -136,7 +136,7 @@ function U.openColorPicker(anchor, color, title, apply)
 		Size = UDim2.fromOffset(28, 28),
 		ZIndex = 51,
 		Parent = frame,
-	}, { U.corner(7), U.stroke("Line") })
+	}, { U.corner(3), U.stroke("BorderLight") })
 	local hexHolder = U.new("Frame", {
 		BorderSizePixel = 0,
 		Position = UDim2.fromOffset(48, 184),
@@ -144,7 +144,7 @@ function U.openColorPicker(anchor, color, title, apply)
 		ZIndex = 51,
 		Theme = { BackgroundColor3 = "Element" },
 		Parent = frame,
-	}, { U.corner(7), U.stroke("Line") })
+	}, { U.corner(3), U.stroke("BorderLight") })
 	local hexBox = U.new("TextBox", {
 		BackgroundTransparency = 1,
 		ClearTextOnFocus = false,
@@ -158,6 +158,8 @@ function U.openColorPicker(anchor, color, title, apply)
 		Theme = { TextColor3 = "Text" },
 		Parent = hexHolder,
 	})
+	local reset = U.flatButton(frame, "Reset", { TextSize = 12, FontFace = U.Font.Medium, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 8),
+		Size = UDim2.fromOffset(48, 18), Visible = original ~= nil, ZIndex = 52 })
 	local function render(fromHex)
 		local current = Color3.fromHSV(h, s, v)
 		square.BackgroundColor3 = Color3.fromHSV(h, 1, 1)
@@ -173,6 +175,10 @@ function U.openColorPicker(anchor, color, title, apply)
 	end
 	render("first")
 	hexBox.Text = "#" .. string.upper(color:ToHex())
+	reset.MouseButton1Click:Connect(function()
+		h, s, v = original:ToHSV()
+		render()
+	end)
 	U.drag(square, function(position)
 		local size = square.AbsoluteSize
 		if size.X > 0 and size.Y > 0 then

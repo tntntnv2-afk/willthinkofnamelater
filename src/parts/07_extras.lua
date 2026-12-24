@@ -22,6 +22,9 @@ do
 		return notifyList
 	end
 	function Library:Notify(title, text, duration)
+		if Library.HidePopups then
+			return
+		end
 		if type(title) == "table" then
 			title, text, duration = title.Title, title.Description or title.Text, title.Time or title.Duration
 		end
@@ -54,13 +57,12 @@ do
 			local card = U.new("Frame", {
 				Name = "Card",
 				BorderSizePixel = 0,
-				BackgroundTransparency = 0.04,
-				Position = UDim2.fromOffset(260, 0),
+								Position = UDim2.fromOffset(260, 0),
 				Size = UDim2.fromScale(1, 1),
 				ZIndex = 80,
 				Theme = { BackgroundColor3 = "Background" },
 				Parent = slot,
-			}, { U.corner(9), U.stroke("Line") })
+			}, { U.corner(3), U.stroke("BorderLight") })
 			U.logo(card, 18, { Position = UDim2.fromOffset(10, 9), ZIndex = 81 })
 			U.text({
 				Name = "Title",
@@ -85,16 +87,7 @@ do
 				Theme = { TextColor3 = "SubText" },
 				Parent = card,
 			})
-			local sky = U.new("Frame", {
-				Name = "Sky",
-				BackgroundTransparency = 1,
-				ClipsDescendants = true,
-				Size = UDim2.fromScale(1, 1),
-				ZIndex = 80,
-				Parent = card,
-			})
-			U.starfield(sky, 7, math.max(0.5, duration - 0.6))
-			U.tween(card, { Position = UDim2.new() }, 0.35, Enum.EasingStyle.Back)
+			U.tween(card, { Position = UDim2.new() }, 0.18)
 			task.delay(duration, function()
 				if not card.Parent then
 					return
@@ -112,20 +105,20 @@ function U.buildExtras(gui)
 		Name = "Watermark",
 		BorderSizePixel = 0,
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 14),
-		Size = UDim2.fromOffset(0, 36),
+		Position = UDim2.new(0.5, 0, 0, 10),
+		Size = UDim2.fromOffset(0, 26),
 		AutomaticSize = Enum.AutomaticSize.X,
 		ZIndex = 60,
 		Theme = { BackgroundColor3 = "Background" },
 		Parent = gui,
-	}, { U.corner(11), U.stroke("Line"), U.pad(0, 14, 0, 12),
-		U.list(10, true, { VerticalAlignment = Enum.VerticalAlignment.Center }) })
-	U.logo(mark, 18, { LayoutOrder = 1, ZIndex = 61 })
-	local markName = U.text({ Text = Library.Name, FontFace = U.Font.Bold, TextSize = 14, AutomaticSize = Enum.AutomaticSize.X,
+	}, { U.corner(3), U.stroke("Border"), U.pad(0, 10, 0, 8),
+		U.list(8, true, { VerticalAlignment = Enum.VerticalAlignment.Center }) })
+	U.logo(mark, 17, { LayoutOrder = 1, ZIndex = 61 })
+	local markName = U.text({ Text = Library.Name, FontFace = U.Font.Bold, TextSize = 13, AutomaticSize = Enum.AutomaticSize.X,
 		Size = UDim2.new(0, 0, 1, 0), LayoutOrder = 2, ZIndex = 61, Parent = mark })
 	local cells = {}
 	local function cell(index)
-		U.new("Frame", { BorderSizePixel = 0, Size = UDim2.fromOffset(1, 16), LayoutOrder = index * 2 + 1, ZIndex = 61,
+		U.new("Frame", { BorderSizePixel = 0, Size = UDim2.fromOffset(1, 12), LayoutOrder = index * 2 + 1, ZIndex = 61,
 			Theme = { BackgroundColor3 = "Line" }, Parent = mark })
 		local label = U.text({ TextSize = 13, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.new(0, 0, 1, 0), LayoutOrder = index * 2 + 2,
 			ZIndex = 61, Theme = { TextColor3 = "SubText" }, Parent = mark })
@@ -182,13 +175,13 @@ function U.buildExtras(gui)
 		Name = "Keybinds",
 		BorderSizePixel = 0,
 		Position = UDim2.new(0, 18, 0.5, -80),
-		Size = UDim2.fromOffset(210, 0),
+		Size = UDim2.fromOffset(180, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		Visible = false,
 		ZIndex = 60,
 		Theme = { BackgroundColor3 = "Background" },
 		Parent = gui,
-	}, { U.corner(11), U.stroke("Line"), U.pad(10, 12, 10, 12), U.list(6) })
+	}, { U.corner(3), U.stroke("Border"), U.pad(6, 8, 7, 8), U.list(4) })
 	local panelHead = U.new("TextButton", {
 		Name = "Head",
 		AutoButtonColor = false,
@@ -199,9 +192,7 @@ function U.buildExtras(gui)
 		ZIndex = 61,
 		Parent = panel,
 	})
-	U.icon(panelHead, "keyboard", 15, { Position = UDim2.new(0, 0, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5), ZIndex = 62,
-		Theme = { ImageColor3 = "Accent" } })
-	U.text({ Text = "Keybinds", FontFace = U.Font.Semi, TextSize = 14, Position = UDim2.fromOffset(24, 0), Size = UDim2.new(1, -24, 1, 0),
+	U.text({ Text = "Keybinds", FontFace = U.Font.Semi, TextSize = 13, Size = UDim2.fromScale(1, 1),
 		ZIndex = 62, Parent = panelHead })
 	local panelRows = U.new("Frame", {
 		Name = "Rows",
@@ -211,7 +202,7 @@ function U.buildExtras(gui)
 		LayoutOrder = 1,
 		ZIndex = 61,
 		Parent = panel,
-	}, { U.list(4) })
+	}, { U.list(2) })
 	do
 		local origin, start
 		U.drag(panelHead, function(position)
@@ -271,7 +262,7 @@ function U.buildExtras(gui)
 		ZIndex = 60,
 		Theme = { BackgroundColor3 = "Background" },
 		Parent = gui,
-	}, { U.corner(23), U.stroke("Line") })
+	}, { U.corner(23), U.stroke("Border") })
 	U.logo(float, 24, { Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), ZIndex = 61 })
 	local moved = false
 	do
@@ -301,7 +292,7 @@ function U.buildExtras(gui)
 		pcall(function()
 			touch = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
 		end)
-		float.Visible = touch or (Library.FloatButton == true) or (U.window and not U.window.Visible and Library.FloatButton ~= false)
+		float.Visible = Library.HideFloat ~= true and (touch or (Library.FloatButton == true) or (U.window and not U.window.Visible and Library.FloatButton ~= false))
 	end
 	U.refreshFloat()
 	function Library:SetFloatButton(enabled)
@@ -320,23 +311,23 @@ function U.buildExtras(gui)
 		end
 		local found = {}
 		for _, entry in ipairs(U.rows) do
-			if entry.row.Parent and not entry.sub.Tab.Hidden and string.find(entry.text, query, 1, true) then
+			if entry.row.Parent and not entry.sub.Tab.Hidden and (string.find(string.lower(entry.section), query, 1, true) or string.find(entry.text, query, 1, true)) then
 				table.insert(found, entry)
-				if #found >= 8 then
+				if #found >= 10 then
 					break
 				end
 			end
 		end
-		local height = math.max(#found, 1) * 40 + 12
-		local frame, close = U.popup(anchor, 300, height, function()
+		local height = math.max(#found, 1) * 24 + 8
+		local frame, close = U.popup(anchor, 330, height, function()
 			resultsFrame, resultsClose = nil, nil
 		end)
 		resultsFrame, resultsClose = frame, close
-		local list = U.new("Frame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(6, 6), Size = UDim2.new(1, -12, 1, -12), ZIndex = 51,
+		local list = U.new("Frame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(4, 4), Size = UDim2.new(1, -8, 1, -8), ZIndex = 51,
 			Parent = frame }, { U.list(0) })
 		if #found == 0 then
 			U.text({ Text = "Nothing matches \"" .. query .. "\"", TextSize = 13, TextXAlignment = Enum.TextXAlignment.Center,
-				Size = UDim2.new(1, 0, 0, 40), ZIndex = 52, Theme = { TextColor3 = "DimText" }, Parent = list })
+				Size = UDim2.new(1, 0, 0, 24), ZIndex = 52, Theme = { TextColor3 = "DimText" }, Parent = list })
 			return
 		end
 		for index, entry in ipairs(found) do
@@ -345,16 +336,16 @@ function U.buildExtras(gui)
 				Text = "",
 				BorderSizePixel = 0,
 				BackgroundTransparency = 1,
-				Size = UDim2.new(1, 0, 0, 40),
+				Size = UDim2.new(1, 0, 0, 24),
 				LayoutOrder = index,
 				ZIndex = 52,
 				Theme = { BackgroundColor3 = "Element" },
 				Parent = list,
-			}, { U.corner(7) })
-			U.text({ Text = entry.label, Position = UDim2.fromOffset(10, 4), Size = UDim2.new(1, -20, 0, 18), TextTruncate = Enum.TextTruncate.AtEnd,
+			}, { U.corner(3) })
+			U.text({ Text = entry.label, TextSize = 13, Position = UDim2.fromOffset(8, 0), Size = UDim2.new(0.58, -10, 1, 0), TextTruncate = Enum.TextTruncate.AtEnd,
 				ZIndex = 53, Parent = item })
-			U.text({ Text = entry.sub.Tab.Name .. "  ›  " .. entry.sub.Name .. "  ›  " .. entry.section, TextSize = 12,
-				Position = UDim2.fromOffset(10, 21), Size = UDim2.new(1, -20, 0, 15), TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 53,
+			U.text({ Text = entry.sub.Tab.Name .. " / " .. entry.section, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Right,
+				Position = UDim2.fromScale(0.58, 0), Size = UDim2.new(0.42, -8, 1, 0), TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 53,
 				Theme = { TextColor3 = "DimText" }, Parent = item })
 			item.MouseEnter:Connect(function()
 				U.tween(item, { BackgroundTransparency = 0 }, 0.1)
@@ -364,15 +355,24 @@ function U.buildExtras(gui)
 			end)
 			item.MouseButton1Click:Connect(function()
 				close()
+				U.searchBox.Text = ""
 				U.window:SelectSub(entry.sub)
+				local box = entry.box
+				if box.Reveal then
+					box.Reveal()
+					box = box.Owner
+				end
+				if box.SetFolded then
+					box:SetFolded(false)
+				end
 				task.defer(function()
 					local page, row = entry.sub.Page, entry.row
 					pcall(function()
 						local offset = row.AbsolutePosition.Y - page.AbsolutePosition.Y + page.CanvasPosition.Y
 						page.CanvasPosition = Vector2.new(0, math.max(0, offset / Library.Scale - 60))
 					end)
-					local flash = U.new("Frame", { BorderSizePixel = 0, BackgroundTransparency = 0.75, Position = UDim2.fromOffset(-8, 2),
-						Size = UDim2.new(1, 16, 1, -4), ZIndex = 4, Theme = { BackgroundColor3 = "Accent" }, Parent = row }, { U.corner(7) })
+					local flash = U.new("Frame", { BorderSizePixel = 0, BackgroundTransparency = 0.75, Position = UDim2.fromOffset(-4, 0),
+						Size = UDim2.new(1, 8, 1, 0), ZIndex = 4, Theme = { BackgroundColor3 = "Accent" }, Parent = row }, { U.corner(3) })
 					U.tween(flash, { BackgroundTransparency = 1 }, 1.1, Enum.EasingStyle.Quad)
 					task.delay(1.2, function()
 						flash:Destroy()
